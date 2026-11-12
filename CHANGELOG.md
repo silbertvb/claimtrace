@@ -2,6 +2,18 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-11-12 · Bloque 4: preparación del indexador
+
+### Cambiado
+- ADR-004, D3: nota «Concretado el 12 nov» con la regla de contenido repetido del cargador, a la que remite D5.
+- Errata del 4 nov en este archivo: la nota «Concretado el 4 nov» estaba solo en D5, no en D3.
+
+### Verificado
+- La regla de la nota coincide con `clausulas.py`.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D3.
+
 ## 2026-11-04 · Bloque 4: cargador de cláusulas
 
 ### Añadido
@@ -10,7 +22,7 @@ Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 - Paquete `app/seguros/` (`b7ebe81`).
 
 ### Cambiado
-- ADR-004, D3 y D5: nota «Concretado el 4 nov» con las decisiones del cargador.
+- ADR-004, D5: nota «Concretado el 4 nov» con las decisiones del cargador.
 - `docs/architecture.md`, «Idioma de los nombres»: las herramientas de `evaluation/` también llevan nombre en español; sin renombrados.
 
 ### Verificado

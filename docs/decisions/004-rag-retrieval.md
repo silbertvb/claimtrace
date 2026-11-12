@@ -143,6 +143,15 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
     - **Nombres y módulo:** tabla de registro `migrations` (`version` `text`,
       p. ej. `'001'`; infraestructura técnica en inglés, dominio en español),
       excepción `ErrorMigracion` y módulo `app/core/migrations.py`.
+  - **Concretado el 12 nov:**
+    - **Contenido repetido:** regla del cargador de `data/clausulas.json`
+      (`b7ebe81`), a la que remite D5. Dos cláusulas con el mismo `titulo` y el
+      mismo `texto` se rechazan, salvo que sean de dos ramos específicos
+      distintos (`hogar` y `auto`): los pares `HOG-7.1`/`AUTO-7.1` y
+      `HOG-7.2`/`AUTO-7.2` se aceptan, porque esa igualdad es lo que justifica
+      el filtro `WHERE` obligatorio. Con `comun`, o dentro del mismo ramo, se
+      rechaza. Regla deducida de D2 y de este apartado; hasta hoy solo constaba
+      en el código y en el CHANGELOG.
 - **Descartadas:** scripts en `init/` recreando el volumen (cada cambio
   borraría datos, inaceptable cuando haya registro de auditoría),
   `CREATE TABLE IF NOT EXISTS` al arrancar (no sabe modificar ni deja
