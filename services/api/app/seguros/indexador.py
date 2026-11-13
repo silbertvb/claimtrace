@@ -1,0 +1,201 @@
+"""Indexador de clausulas (ADR-004, D3 y D5).
+
+Lleva las clausulas a la tabla clausulas con su embedding y anota cada
+pasada en indexaciones. La pasada es idempotente: solo se embeben las
+clausulas nuevas o cambiadas, y las que ya no estan en el corpus se borran.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from app.seguros.clausulas import Clausula
+
+if TYPE_CHECKING:
+    # Solo para las anotaciones: este modulo no importa psycopg ni el SDK.
+    from app.core.embeddings import EmbeddingProvider
+    from psycopg import Connection
+
+log = logging.getLogger(__name__)
+
+_UPSERT = """
+    INSERT INTO clausulas
+        (source_id, titulo, texto, metadatos, hash_contenido, embedding,
+         modelo, dimensiones, indexada_en)
+    VALUES (%s, %s, %s, %s::jsonb, %s, %s::vector, %s, %s, now())
+    ON CONFLICT (source_id) DO UPDATE SET
+        titulo = EXCLUDED.titulo,
+        texto = EXCLUDED.texto,
+        metadatos = EXCLUDED.metadatos,
+        hash_contenido = EXCLUDED.hash_contenido,
+        embedding = EXCLUDED.embedding,
+        modelo = EXCLUDED.modelo,
+        dimensiones = EXCLUDED.dimensiones,
+        indexada_en = EXCLUDED.indexada_en
+"""
+
+_REGISTRO = """
+    INSERT INTO indexaciones
+        (hash_corpus, recuento_corpus, modelo, dimensiones, embebidas,
+         eliminadas, indexada_en)
+    VALUES (%s, %s, %s, %s, %s, %s, now())
+"""
+
+
+class ErrorIndexacion(Exception):
+    """La pasada no se puede hacer; se detiene sin escribir nada."""
+
+
+def hash_contenido(clausula: Clausula) -> str:
+    """SHA-256 (64 caracteres hexadecimales) de texto_indexable en UTF-8."""
+    datos = clausula.texto_indexable.encode("utf-8")
+    return hashlib.sha256(datos).hexdigest()
+
+
+def hash_corpus(hashes: dict[str, str]) -> str:
+    """SHA-256 del corpus a partir de {source_id: hash_contenido}.
+
+    Una linea por clausula, "source_id<tab>hash", ordenadas por source_id y
+    unidas con salto de linea (sin salto final). Incluir el identificador
+    detecta tambien que una clausula cambie de id sin cambiar de contenido.
+    """
+    lineas = "\n".join(f"{i}\t{h}" for i, h in sorted(hashes.items()))
+    return hashlib.sha256(lineas.encode("utf-8")).hexdigest()
+
+
+def _vector_texto(vector: list[float]) -> str:
+    """Vector en el formato de texto de pgvector: '[x1,x2,...]'.
+
+    repr da el float mas corto que se lee de vuelta con el mismo valor, asi
+    que no se pierde precision. Se usa con %s::vector.
+    """
+    return "[" + ",".join(repr(x) for x in vector) + "]"
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Lo que hay que hacer en una pasada, sin haber tocado nada todavia.
+
+    a_embeber: clausulas nuevas o con hash, modelo o dimensiones distintos,
+        en el orden del corpus.
+    huerfanas: source_id que estan en la base y ya no en el corpus,
+        ordenados.
+    """
+
+    a_embeber: list[Clausula]
+    huerfanas: list[str]
+
+
+def planificar(
+    clausulas: list[Clausula],
+    hashes: dict[str, str],
+    actuales: dict[str, tuple[str, str, int]],
+    modelo: str,
+    dimensiones: int,
+) -> Plan:
+    """Decide que embeber y que borrar comparando el corpus con la base.
+
+    Parametros:
+        clausulas: el corpus, en el orden del archivo.
+        hashes: {clause_id: hash_contenido} de ese corpus.
+        actuales: lo que hay en la base, {source_id: (hash_contenido,
+            modelo, dimensiones)}.
+        modelo, dimensiones: los del proveedor de embeddings.
+    """
+    # actuales.get da None si la clausula no esta en la base, y None nunca
+    # es igual a la tupla esperada: se embebe. Si esta, se embebe solo si
+    # cambia el hash, el modelo o las dimensiones.
+    a_embeber = []
+    for c in clausulas:
+        esperado = (hashes[c.clause_id], modelo, dimensiones)
+        if actuales.get(c.clause_id) != esperado:
+            a_embeber.append(c)
+    ids = {c.clause_id for c in clausulas}
+    return Plan(a_embeber, sorted(set(actuales) - ids))
+
+
+def indexar(
+    clausulas: list[Clausula],
+    proveedor: EmbeddingProvider,
+    conn: Connection,
+    permitir_borrados: bool = False,
+) -> None:
+    """Pone la tabla clausulas al dia con el corpus y anota la pasada.
+
+    Parametros:
+        clausulas: el corpus ya validado.
+        proveedor: puerto de embeddings; de el salen modelo y dimensiones.
+        conn: conexion con autocommit=True. La transaccion de escritura se
+            abre aqui, despues de pedir los embeddings.
+        permitir_borrados: sin el, la pasada se detiene si habria que
+            borrar clausulas.
+
+    Lanza:
+        ErrorIndexacion: si habria que borrar clausulas y no se permite.
+        ErrorEmbeddings: si falla la peticion de embeddings; no se escribe
+            nada.
+    """
+    hashes = {c.clause_id: hash_contenido(c) for c in clausulas}
+    filas = conn.execute(
+        "SELECT source_id, hash_contenido, modelo, dimensiones FROM clausulas"
+    ).fetchall()
+    actuales = {f[0]: (f[1], f[2], f[3]) for f in filas}
+    plan = planificar(
+        clausulas, hashes, actuales, proveedor.modelo, proveedor.dimensiones
+    )
+
+    if plan.huerfanas and not permitir_borrados:
+        primeras = ", ".join(plan.huerfanas[:5])
+        raise ErrorIndexacion(
+            f"se borrarian {len(plan.huerfanas)} clausulas que ya no estan "
+            f"en el corpus ({primeras}); si es intencionado, ejecutar el "
+            "indexador con --permitir-borrados"
+        )
+
+    corpus = hash_corpus(hashes)
+    previa = conn.execute(
+        "SELECT hash_corpus FROM indexaciones ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    if previa is not None and previa[0] != corpus:
+        log.warning("El corpus ha cambiado desde la indexacion anterior")
+
+    # Los embeddings se piden antes de abrir la transaccion: una peticion
+    # lenta no mantiene abierta una transaccion. Sin cambios no hay peticion
+    # (embed([]) lanza ErrorEmbeddings).
+    textos = [c.texto_indexable for c in plan.a_embeber]
+    vectores = proveedor.embed(textos) if textos else []
+
+    with conn.transaction():
+        # strict=True: si el proveedor devuelve menos vectores de los
+        # pedidos falla aqui y la transaccion se deshace.
+        for c, v in zip(plan.a_embeber, vectores, strict=True):
+            conn.execute(_UPSERT, (
+                c.clause_id,
+                c.titulo,
+                c.texto,
+                json.dumps({"ramo": c.ramo, "documento": c.documento}),
+                hashes[c.clause_id],
+                _vector_texto(v),
+                proveedor.modelo,
+                proveedor.dimensiones,
+            ))
+        ids = list(hashes)
+        eliminadas = conn.execute(
+            "DELETE FROM clausulas WHERE source_id <> ALL(%s)", (ids,)
+        ).rowcount
+        conn.execute(_REGISTRO, (
+            corpus,
+            len(clausulas),
+            proveedor.modelo,
+            proveedor.dimensiones,
+            len(plan.a_embeber),
+            eliminadas,
+        ))
+
+    log.info(
+        "Indexacion terminada: %d clausulas, %d embebidas, %d eliminadas",
+        len(clausulas), len(plan.a_embeber), eliminadas,
+    )
