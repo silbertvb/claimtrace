@@ -3,17 +3,26 @@
 Solo expone /health para comprobar que el servicio arranca y llega a la base.
 La lógica de negocio (RAG, triage, LangGraph) se añade en bloques posteriores.
 """
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
 from app.core.db import _conectar
 from app.core.migrations import aplicar_migraciones
+from app.seguros.indexador import indexar_corpus
+
+logging.basicConfig(level=logging.INFO)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Aplica las migraciones al arrancar; si una falla, la API no arranca."""
+    """Aplica las migraciones e indexa las cláusulas al arrancar.
+
+    Si una migración o la indexación falla, la API no arranca.
+    """
     aplicar_migraciones()
+    indexar_corpus()
     yield
 
 app = FastAPI(title="ClaimTrace API", lifespan=lifespan)

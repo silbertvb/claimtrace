@@ -3,16 +3,22 @@
 Lleva las clausulas a la tabla clausulas con su embedding y anota cada
 pasada en indexaciones. La pasada es idempotente: solo se embeben las
 clausulas nuevas o cambiadas, y las que ya no estan en el corpus se borran.
+
+Tambien se puede ejecutar como comando:
+python -m app.seguros.indexador [--permitir-borrados]
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import logging
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app.seguros.clausulas import Clausula
+from app.seguros.clausulas import Clausula, cargar_clausulas
 
 if TYPE_CHECKING:
     # Solo para las anotaciones: este modulo no importa psycopg ni el SDK.
@@ -199,3 +205,53 @@ def indexar(
         "Indexacion terminada: %d clausulas, %d embebidas, %d eliminadas",
         len(clausulas), len(plan.a_embeber), eliminadas,
     )
+
+
+def indexar_corpus(permitir_borrados: bool = False) -> None:
+    """Indexa en la base las clausulas del corpus de DATA_DIR.
+
+    Lo llaman el arranque de la API (sin permitir_borrados) y el comando
+    python -m app.seguros.indexador.
+
+    Lanza:
+        ErrorIndexacion: si falta DATA_DIR o habria que borrar clausulas
+            sin permiso.
+        ErrorClausulas: si clausulas.json no es valido.
+        ErrorEmbeddings: si falla la peticion de embeddings.
+    """
+    # openai solo esta instalado en el contenedor y psycopg solo hace falta
+    # para conectar: se importan aqui para que importar este modulo no los
+    # exija.
+    from app.core.db import _conectar
+    from app.core.openai_embeddings import OpenAIEmbeddings
+
+    directorio = os.environ.get("DATA_DIR")
+    if not directorio:
+        raise ErrorIndexacion("falta la variable de entorno DATA_DIR")
+    clausulas = cargar_clausulas(Path(directorio))
+    proveedor = OpenAIEmbeddings()
+    with _conectar(autocommit=True) as conn:
+        indexar(clausulas, proveedor, conn, permitir_borrados)
+
+
+def main() -> None:
+    """Comando: python -m app.seguros.indexador [--permitir-borrados]."""
+    parser = argparse.ArgumentParser(
+        description="Indexa las clausulas de DATA_DIR en la base."
+    )
+    parser.add_argument(
+        "--permitir-borrados",
+        action="store_true",
+        help="borra de la base las clausulas que ya no estan en el corpus",
+    )
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+    # Importado aqui por la misma razon que en indexar_corpus.
+    from app.core.migrations import aplicar_migraciones
+
+    aplicar_migraciones()
+    indexar_corpus(args.permitir_borrados)
+
+
+if __name__ == "__main__":
+    main()
