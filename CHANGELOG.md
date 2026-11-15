@@ -2,6 +2,42 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-11-15 · Bloque 4: verificación del indexador con el servicio real
+
+### Cambiado
+- ADR-004, D3 y D5: notas «Concretado el 13-15 nov». D3: bitácora `indexaciones`, hashes, idempotencia, borrado y vector. D5: módulo, cuándo se ejecuta, barrera de borrados, logs y fallos del proveedor. Resuelven las frases pendientes sobre la migración `002`, quién lee `DATA_DIR`, «se decide en el Paso 14» y «Sin comprobar aún».
+
+### Verificado
+- Con una copia temporal del corpus fuera de `data/` (sin commit): corpus idéntico, 0 embebidas y sin llamada a OpenAI; al editar una cláusula, 1 embebida y aviso de corpus cambiado.
+- Retirar una cláusula: sin permiso, `ErrorIndexacion`, código 1, sin llamar a OpenAI y sin escribir; con `--permitir-borrados`, 1 eliminada y fila nueva en la bitácora.
+- Consulta de distancia `<=>` y filtro por ramo sobre `metadatos`.
+- Fallos del proveedor con el servicio real: clave inválida (401, sin reintento), red rechazada (2 reintentos) y servidor que no responde (`APITimeoutError` a los 93 s, 3 intentos de 30 s). En los tres casos `ErrorEmbeddings`, código 1 y nada escrito en la base.
+- Restauración con el corpus real: mismo `hash_corpus` que el 13 nov.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D3 y D5.
+
+## 2026-11-13 · Bloque 4: indexador idempotente
+
+### Añadido
+- `services/api/migrations/002-indexaciones.sql`: tabla `indexaciones`, una fila por pasada del indexador que termina (`db7ccd0`).
+- `app/seguros/indexador.py`: hashes de contenido y de corpus, plan de qué embeber y qué borrar, `indexar(...)` y la excepción `ErrorIndexacion` (`32b2dea`); `indexar_corpus(...)` y el comando `python -m app.seguros.indexador [--permitir-borrados]` (`148eb33`).
+
+### Cambiado
+- `app/main.py`: el `lifespan` llama a `indexar_corpus()` tras `aplicar_migraciones()`, y se activa `logging.basicConfig(level=logging.INFO)` (`148eb33`).
+
+### Verificado
+- `pycodestyle` sin avisos en `indexador.py`, tras corregir dos avisos de espacios en blanco.
+- Primera pasada con la base y OpenAI reales: 42 cláusulas embebidas, vectores de 1536 dimensiones, 40 hashes distintos y una fila en la bitácora.
+- Segunda pasada y reinicio de la API: 0 embebidas, sin llamada a OpenAI y sin reescribir cláusulas.
+- El `hash_corpus` calculado en el equipo (Windows) y en el contenedor (Linux) empieza igual; pgvector acepta la notación con exponente (`1e-05`).
+- `/health` responde `ok` tras el arranque con indexación.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D3 y D5.
+- Las cláusulas que ya no están en el corpus se borran, solo con `--permitir-borrados`; el arranque de la API nunca borra. El ADR-005 deberá exigir eventos de auditoría autocontenidos.
+- El vector se envía como texto y se convierte con `%s::vector`.
+
 ## 2026-11-12 · Bloque 4: preparación del indexador
 
 ### Cambiado

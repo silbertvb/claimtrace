@@ -152,6 +152,44 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
       el filtro `WHERE` obligatorio. Con `comun`, o dentro del mismo ramo, se
       rechaza. Regla deducida de D2 y de este apartado; hasta hoy solo constaba
       en el código y en el CHANGELOG.
+  - **Concretado el 13-15 nov:**
+    - **Bitácora (`002-indexaciones.sql`, `db7ccd0`):** concreta la frase
+      «irá en una migración `002`» de «Esquema de `clausulas`». Una fila por
+      cada pasada del indexador que termina, también si no embebe nada; una
+      pasada que falla no deja fila. Columnas: `id` (identidad, clave
+      primaria), `hash_corpus`, `recuento_corpus`, `modelo`, `dimensiones`,
+      `embebidas`, `eliminadas` e `indexada_en`, todas `NOT NULL` y sin
+      `DEFAULT` (como en `clausulas`, la escribe el indexador). `modelo` y
+      `dimensiones` (D1), `embebidas` y `eliminadas` amplían lo que se
+      anunciaba (hash, recuento y fecha).
+    - **Hashes:** `hash_contenido` es el SHA-256 (hexadecimal) de la cadena
+      indexable codificada en UTF-8. `hash_corpus` es el SHA-256 de las líneas
+      `source_id`, tabulador y `hash_contenido`, ordenadas y unidas por `\n`.
+      Solo dependen de los datos: el 13 nov el `hash_corpus` calculado en el
+      equipo (Windows) y en el contenedor (Linux) empezó igual
+      (`48655ab9e6cc`), y el 15 nov volvió al mismo valor tras editar, retirar
+      y restaurar el corpus.
+    - **Idempotencia:** se embeben las cláusulas que no están en la base y las
+      que cambian de hash, de modelo o de dimensiones (cambiar de modelo es
+      reindexar, D1); en las pruebas solo se ejercitó el cambio de contenido.
+      Los embeddings se piden antes de abrir la transacción, y todo lo que
+      escribe la pasada va en una sola: el upsert por `source_id` (`ON
+      CONFLICT ... DO UPDATE`), el borrado de huérfanas y la fila de la
+      bitácora. Un fallo del proveedor no escribe nada.
+    - **Borrado:** las cláusulas que ya no están en el corpus se borran de
+      `clausulas` en esa misma transacción. Como la fila desaparece, el ADR-005
+      deberá exigir que los eventos de auditoría sean autocontenidos (que no
+      dependan de una fila viva de `clausulas`).
+    - **Vector:** se envía como texto `'[x1,x2,...]'` (cada número con `repr`)
+      y se convierte con `%s::vector`; `metadatos` va con `%s::jsonb`. pgvector
+      acepta la notación con exponente (`1e-05`), comprobado el 13 nov con un
+      vector de prueba de 4 dimensiones.
+    - **Comprobado:** el 13 nov, 42 filas con vectores de 1536 dimensiones y 40
+      hashes distintos (los pares `HOG-7.x`/`AUTO-7.x` comparten contenido); la
+      segunda pasada no llamó a OpenAI ni reescribió nada. El 15 nov, con una
+      copia temporal del corpus: editar una cláusula embebió 1, retirar una la
+      eliminó (bitácora con 41), y tras restaurar quedaron 42 cláusulas con el
+      mismo `hash_corpus`.
 - **Descartadas:** scripts en `init/` recreando el volumen (cada cambio
   borraría datos, inaceptable cuando haya registro de auditoría),
   `CREATE TABLE IF NOT EXISTS` al arrancar (no sabe modificar ni deja
@@ -313,6 +351,46 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
   - **Comprobado el 4 nov:** con los datos reales dentro del contenedor carga
     sin errores, y una copia corrompida se rechaza con 4 problemas agregados.
     Son comprobaciones manuales, sin pruebas automáticas todavía.
+- **Concretado el 13-15 nov:** indexador (`db7ccd0`, `32b2dea`, `148eb33`).
+  Resuelve «Qué pieza lo lee se decide con el indexador» y «se decide en el
+  Paso 14» (nota del 4 nov) y «Sin comprobar aún» (nota del 31 oct).
+  - **Módulo:** `app/seguros/indexador.py`, con funciones puras para los
+    hashes y el plan (qué embeber y qué borrar), `indexar(...)`,
+    `indexar_corpus(...)`, el comando y la excepción `ErrorIndexacion`
+    (precedente: `ErrorEmbeddings` y `ErrorClausulas`). Depende del puerto
+    `EmbeddingProvider`, no de OpenAI. Los imports de `_conectar`,
+    `OpenAIEmbeddings` y `aplicar_migraciones` van dentro de las funciones, para
+    que importar el módulo no los exija.
+  - **Quién lee `DATA_DIR`:** `indexar_corpus`, con `os.environ.get` y sin valor
+    por defecto; si falta lanza `ErrorIndexacion` (en vez de un `KeyError`, para
+    que el log del arranque diga qué falta).
+  - **Cuándo se ejecuta:** en cada arranque de la API, tras
+    `aplicar_migraciones()`, en el `lifespan` y sin permitir borrados (si falla,
+    la API no arranca); y como comando
+    `python -m app.seguros.indexador [--permitir-borrados]`, que aplica antes
+    las migraciones pendientes.
+  - **Corpus distinto del anterior:** el indexador tiene una barrera. Si el
+    corpus ya no contiene cláusulas que están en la base, se detiene con
+    `ErrorIndexacion` (cuenta y primeros identificadores) salvo con
+    `--permitir-borrados`; se detiene antes de pedir embeddings y sin escribir
+    nada. Un arranque de la API detenido por la barrera se resuelve con el
+    comando. Si solo cambia el contenido no se detiene: avisa con un `WARNING`
+    cuando el `hash_corpus` difiere del de la última fila de `indexaciones`.
+  - **Logs:** `logging.basicConfig(level=logging.INFO)` en el arranque de la API
+    y en el comando. Cada pasada registra una línea con el recuento y las
+    cláusulas embebidas y eliminadas. El logger del SDK (`httpx2` en la versión
+    3.42.0) solo escribe la URL y el estado de la petición, nada sensible.
+  - **Fallos del proveedor, comprobados el 15 nov con el servicio real:** clave
+    inválida (401, sin reintento), red rechazada (2 reintentos y
+    `APIConnectionError`) y un servidor que acepta y no responde
+    (`APITimeoutError` a los 93 s: 3 intentos de 30 s). En los tres casos sale
+    `ErrorEmbeddings`, con código de salida 1 y sin escribir nada. Los 30 s y los
+    2 reintentos se mantienen. `ErrorEmbeddings` lleva solo el nombre del error
+    original, pero la traza encadenada del SDK conserva su mensaje, que en un
+    401 incluye la clave enmascarada: se revisa antes de compartirla.
+  - **Comprobado el 15 nov (barrera):** sin permiso, `ErrorIndexacion`, código 1,
+    sin llamada a OpenAI y con la base intacta; con `--permitir-borrados`, se
+    borra la cláusula y se anota en la bitácora.
 
 ### D6. LangChain
 - **Decisión:** el Bloque 4 no usa LangChain: `psycopg` y el SDK de OpenAI
