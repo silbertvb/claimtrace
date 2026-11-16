@@ -414,6 +414,18 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
     `ERROR` y código 1, y con `--depurar` la traza completa. Sin ejercitar
     todavía `ErrorIndexacion`, `ErrorEmbeddings` y `ErrorMigracion` en esta
     rama (comparten el `except`); las cubrirá `pytest` en el Paso 17.
+  - **Sin bloqueo de sesión:** el indexador no toma
+    ningún bloqueo, a diferencia del ejecutor de migraciones (D3). Pide los
+    embeddings antes de la transacción y usa `autocommit=True` con
+    `conn.transaction()` solo para las escrituras. Se cerró sin tabla de
+    opciones, así que no consta el motivo; si hubiera varias instancias a la
+    vez, habría que revisarlo.
+  - **Requisito para el ADR-005 (completa «Borrado» de la nota del 13-15
+    nov):** cada evento de auditoría debería guardar una copia propia de lo
+    que usó: `source_id`, `hash_contenido` y el texto de la cláusula en ese
+    momento, además del identificador de la pasada de `indexaciones` y su
+    `hash_corpus`. Así la auditoría no depende de que `clausulas` conserve
+    nada.
 
 ### D6. LangChain
 - **Decisión:** el Bloque 4 no usa LangChain: `psycopg` y el SDK de OpenAI
