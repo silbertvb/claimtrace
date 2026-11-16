@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 
 from app.core.db import _conectar
+from app.core.logs import configurar_logs
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +98,6 @@ def aplicar_migraciones() -> list[str]:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    configurar_logs()
     resultado = aplicar_migraciones()
     print(f"Migraciones aplicadas: {resultado or 'ninguna'}")

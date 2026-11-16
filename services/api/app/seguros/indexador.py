@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.core.logs import configurar_logs
 from app.seguros.clausulas import Clausula, cargar_clausulas
 
 if TYPE_CHECKING:
@@ -235,7 +236,7 @@ def indexar_corpus(permitir_borrados: bool = False) -> None:
 
 
 def main() -> None:
-    """Comando: python -m app.seguros.indexador [--permitir-borrados]."""
+    """Comando: python -m app.seguros.indexador [opciones]."""
     parser = argparse.ArgumentParser(
         description="Indexa las clausulas de DATA_DIR en la base."
     )
@@ -244,13 +245,28 @@ def main() -> None:
         action="store_true",
         help="borra de la base las clausulas que ya no estan en el corpus",
     )
+    parser.add_argument(
+        "--depurar",
+        action="store_true",
+        help="muestra la traza completa de los errores",
+    )
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO)
-    # Importado aqui por la misma razon que en indexar_corpus.
-    from app.core.migrations import aplicar_migraciones
+    configurar_logs()
+    # Importados aqui por la misma razon que en indexar_corpus.
+    from app.core.embeddings import ErrorEmbeddings
+    from app.core.migrations import ErrorMigracion, aplicar_migraciones
+    from app.seguros.clausulas import ErrorClausulas
 
-    aplicar_migraciones()
-    indexar_corpus(args.permitir_borrados)
+    try:
+        aplicar_migraciones()
+        indexar_corpus(args.permitir_borrados)
+    except (
+        ErrorMigracion, ErrorClausulas, ErrorIndexacion, ErrorEmbeddings
+    ) as error:
+        if args.depurar:
+            raise
+        log.error("%s", error)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

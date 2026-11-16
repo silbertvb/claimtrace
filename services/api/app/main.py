@@ -3,16 +3,16 @@
 Solo expone /health para comprobar que el servicio arranca y llega a la base.
 La lógica de negocio (RAG, triage, LangGraph) se añade en bloques posteriores.
 """
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
 from app.core.db import _conectar
+from app.core.logs import configurar_logs
 from app.core.migrations import aplicar_migraciones
 from app.seguros.indexador import indexar_corpus
 
-logging.basicConfig(level=logging.INFO)
+configurar_logs()
 
 
 @asynccontextmanager
