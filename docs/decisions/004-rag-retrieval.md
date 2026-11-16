@@ -391,6 +391,29 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
   - **Comprobado el 15 nov (barrera):** sin permiso, `ErrorIndexacion`, código 1,
     sin llamada a OpenAI y con la base intacta; con `--permitir-borrados`, se
     borra la cláusula y se anota en la bitácora.
+- **Concretado el 16 nov:** logs y errores del comando (`f903239`). Sustituye
+  lo que decía la viñeta «Logs» de la nota del 13-15 nov: ya no hay un
+  `basicConfig` en cada punto de entrada.
+  - **Formato:** `configurar_logs()` (`app/core/logs.py`) fija una sola vez el
+    formato `hora nivel logger: mensaje`, con la hora en UTC y la `Z`
+    (`2026-11-16T19:04:01Z`). La llaman `main.py`, el comando de migraciones y
+    el del indexador. Uvicorn conserva su formato propio, y los colores en los
+    logs quedan descartados por ahora.
+  - **Errores del comando:** `python -m app.seguros.indexador` atrapa los
+    cuatro errores propios (`ErrorMigracion`, `ErrorClausulas`,
+    `ErrorIndexacion` y `ErrorEmbeddings`), escribe una línea `ERROR` con su
+    mensaje y sale con código 1. Con `--depurar` vuelve a lanzar el error y
+    se ve la traza completa, con la causa original encadenada. Cualquier otro
+    error no se captura y sale con traza. En la API no cambia nada: si el
+    arranque falla, no arranca y sale la traza.
+    Límite conocido: `ErrorEmbeddings` lleva solo el nombre del error original
+    (ver la nota del 13-15 nov), así que sin `--depurar` su línea es escueta;
+    el mensaje del proveedor está en la traza.
+  - **Comprobado el 16 nov:** logs con hora UTC y sin líneas duplicadas en el
+    arranque de la API y en el comando; con `DATA_DIR` inexistente, una línea
+    `ERROR` y código 1, y con `--depurar` la traza completa. Sin ejercitar
+    todavía `ErrorIndexacion`, `ErrorEmbeddings` y `ErrorMigracion` en esta
+    rama (comparten el `except`); las cubrirá `pytest` en el Paso 17.
 
 ### D6. LangChain
 - **Decisión:** el Bloque 4 no usa LangChain: `psycopg` y el SDK de OpenAI

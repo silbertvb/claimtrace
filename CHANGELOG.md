@@ -2,6 +2,26 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-11-16 · Bloque 4: logs compartidos y errores del indexador
+
+### Añadido
+- `app/core/logs.py`: `configurar_logs()`, que fija el formato de los logs (hora en UTC, nivel, logger y mensaje, por ejemplo `2026-11-16T19:04:01Z INFO ...`). Lo llaman `main.py`, el comando de migraciones y el del indexador (`f903239`).
+- Opción `--depurar` en el comando del indexador: muestra la traza completa del error (`f903239`).
+
+### Cambiado
+- El comando del indexador resume en una línea `ERROR`, con código de salida 1, los cuatro errores propios (`ErrorMigracion`, `ErrorClausulas`, `ErrorIndexacion` y `ErrorEmbeddings`). Cualquier otro error sigue saliendo con la traza completa (`f903239`).
+- Los tres `logging.basicConfig` (`main.py`, `migrations.py` e `indexador.py`) se sustituyen por `configurar_logs()`. Uvicorn conserva su formato (`f903239`).
+
+### Verificado
+- `pycodestyle` sin avisos en `logs.py` e `indexador.py`. `main.py` y `migrations.py` conservan avisos anteriores a este cambio (`E501` y `W292`).
+- Arranque de la API: línea del indexador con hora en UTC, sin líneas duplicadas. Comando del indexador: pasada normal con 0 embebidas. Comando de migraciones sin errores.
+- Con `DATA_DIR` apuntando a una carpeta inexistente: una sola línea `ERROR` y código 1; con `--depurar`, traza completa con la causa original encadenada y código 1.
+- Sin probar: `ErrorIndexacion`, `ErrorEmbeddings` y `ErrorMigracion` en esta rama (comparten el mismo `except` que `ErrorClausulas`); las cubrirá `pytest` en el Paso 17.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D5.
+- Descartados por ahora: colores en los logs y unificar el formato de Uvicorn.
+
 ## 2026-11-15 · Bloque 4: verificación del indexador con el servicio real
 
 ### Cambiado
