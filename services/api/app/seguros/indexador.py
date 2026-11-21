@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.core.logs import configurar_logs
+from app.core.pgvector import vector_to_text
 from app.seguros.clausulas import Clausula, cargar_clausulas
 
 if TYPE_CHECKING:
@@ -71,15 +72,6 @@ def hash_corpus(hashes: dict[str, str]) -> str:
     """
     lineas = "\n".join(f"{i}\t{h}" for i, h in sorted(hashes.items()))
     return hashlib.sha256(lineas.encode("utf-8")).hexdigest()
-
-
-def _vector_texto(vector: list[float]) -> str:
-    """Vector en el formato de texto de pgvector: '[x1,x2,...]'.
-
-    repr da el float mas corto que se lee de vuelta con el mismo valor, asi
-    que no se pierde precision. Se usa con %s::vector.
-    """
-    return "[" + ",".join(repr(x) for x in vector) + "]"
 
 
 @dataclass(frozen=True)
@@ -185,7 +177,7 @@ def indexar(
                 c.texto,
                 json.dumps({"ramo": c.ramo, "documento": c.documento}),
                 hashes[c.clause_id],
-                _vector_texto(v),
+                vector_to_text(v),
                 proveedor.modelo,
                 proveedor.dimensiones,
             ))
