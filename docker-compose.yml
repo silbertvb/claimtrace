@@ -27,7 +27,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # api: agente, RAG y LangGraph (Python). Por ahora solo expone /health.
+  # api: agente, RAG y LangGraph (Python). Por ahora expone /health y /retrieve.
   api:
     build: ./services/api
     container_name: claimtrace-api

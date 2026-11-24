@@ -1,0 +1,157 @@
+"""Endpoint POST /retrieve: devuelve las evidencias de una consulta.
+
+Es la tercera capa (ADR-003): importa de core/ y de seguros/, y ninguna de
+las dos conoce a esta. Traduce HTTP a una llamada a EvidenceRetriever.
+
+Seguridad: /retrieve no tiene autenticacion ni limite de frecuencia, y cada
+peticion cuesta una llamada de embeddings. Por eso el puerto solo se publica
+en 127.0.0.1 (docker-compose.yml). Hay que resolverlo antes de exponerlo
+fuera de localhost (Pendientes Paso 17).
+"""
+
+import logging
+from functools import lru_cache
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.embeddings import ErrorEmbeddings
+from app.core.openai_embeddings import OpenAIEmbeddings
+from app.core.pgvector_retriever import PgvectorRetriever
+from app.core.retrieval import EvidenceRetriever, RetrievalError
+from app.seguros.filtros import filtro_por_ramo
+
+log = logging.getLogger(__name__)
+
+MAX_QUERY_LENGTH = 2000
+# Provisionales: se fijan al medir la recuperacion (Paso 16).
+DEFAULT_K = 5
+MAX_K = 10
+
+router = APIRouter()
+
+
+class RetrieveRequest(BaseModel):
+    """Cuerpo de POST /retrieve."""
+
+    # Un campo desconocido (por ejemplo "K" en vez de "k") da error en vez
+    # de ignorarse y usar el valor por defecto sin avisar.
+    model_config = ConfigDict(extra="forbid")
+
+    consulta: str = Field(max_length=MAX_QUERY_LENGTH)
+    ramo: str = Field(description="Ramo de la poliza: hogar o auto.")
+    k: int = Field(default=DEFAULT_K, ge=1, le=MAX_K, strict=True)
+
+    @field_validator("consulta")
+    @classmethod
+    def _consulta_no_vacia(cls, valor: str) -> str:
+        # Se valida sin recortar: la consulta se usa y se devuelve tal cual.
+        if not valor.strip():
+            raise ValueError("la consulta esta en blanco")
+        return valor
+
+    @field_validator("ramo")
+    @classmethod
+    def _ramo_valido(cls, valor: str) -> str:
+        # RamoError es un ValueError: Pydantic lo convierte en un 422.
+        filtro_por_ramo(valor)
+        return valor
+
+
+class FilterApplied(BaseModel):
+    campo: str
+    valores: list[str]
+
+
+class EvidenceItem(BaseModel):
+    source_id: str
+    relevancia: float
+    supera_umbral: bool | None = None  # null hasta el Paso 16
+    hash_contenido: str
+    metadatos: dict[str, str]
+    titulo: str
+    texto: str
+
+
+class RetrieveResponse(BaseModel):
+    """Lo pedido, el filtro aplicado y las evidencias, en orden."""
+
+    consulta: str
+    filtro_aplicado: FilterApplied
+    k: int
+    evidencias: list[EvidenceItem]
+    umbral_aplicado: float | None = None  # null hasta el Paso 16
+    abstencion: bool | None = None  # null hasta el Paso 16
+
+
+def _no_disponible(exc: Exception) -> HTTPException:
+    """503 con solo el nombre del tipo; el detalle va al registro."""
+    log.error("Recuperacion no disponible", exc_info=exc)
+    return HTTPException(
+        status_code=503,
+        detail=f"recuperacion no disponible: {type(exc).__name__}",
+    )
+
+
+@lru_cache
+def _crear_recuperador() -> EvidenceRetriever:
+    return PgvectorRetriever(OpenAIEmbeddings())
+
+
+def get_retriever() -> EvidenceRetriever:
+    """Recuperador de /retrieve, creado la primera vez que se usa.
+
+    Si falta LLM_API_KEY la API arranca igual y /health funciona: el fallo
+    aparece solo aqui. Un fallo no se guarda: la siguiente peticion
+    vuelve a intentarlo. En las pruebas se sustituye con
+    app.dependency_overrides.
+    """
+    try:
+        return _crear_recuperador()
+    except ErrorEmbeddings as exc:
+        raise _no_disponible(exc) from exc
+
+
+@router.post(
+    "/retrieve",
+    response_model=RetrieveResponse,
+    responses={503: {"description": "Base o proveedor no disponibles"}},
+)
+def retrieve(
+    peticion: RetrieveRequest,
+    retriever: EvidenceRetriever = Depends(get_retriever),
+) -> RetrieveResponse:
+    """Evidencias de las clausulas del ramo (y las comunes) para la consulta.
+
+    Es `def` y no `async def`: el recuperador bloquea (base y proveedor
+    sincronos) y FastAPI ejecuta las `def` en un hilo aparte.
+    """
+    filtro = filtro_por_ramo(peticion.ramo)
+    try:
+        evidencias = retriever.retrieve(peticion.consulta, filtro, peticion.k)
+    except (RetrievalError, ErrorEmbeddings) as exc:
+        raise _no_disponible(exc) from exc
+    # Se registra la longitud de la consulta, no su texto: puede llevar
+    # datos personales.
+    log.info(
+        "retrieve: ramo=%s k=%d consulta_len=%d evidencias=%d",
+        peticion.ramo, peticion.k, len(peticion.consulta), len(evidencias),
+    )
+    return RetrieveResponse(
+        consulta=peticion.consulta,
+        filtro_aplicado=FilterApplied(
+            campo=filtro.field, valores=list(filtro.values)
+        ),
+        k=peticion.k,
+        evidencias=[
+            EvidenceItem(
+                source_id=e.source_id,
+                relevancia=e.relevance,
+                hash_contenido=e.content_hash,
+                metadatos=e.metadata,
+                titulo=e.title,
+                texto=e.text,
+            )
+            for e in evidencias
+        ],
+    )

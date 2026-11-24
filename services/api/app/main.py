@@ -1,12 +1,14 @@
-"""API de ClaimTrace: punto de entrada mínimo del Bloque 2.
+"""API de ClaimTrace: punto de entrada.
 
-Solo expone /health para comprobar que el servicio arranca y llega a la base.
-La lógica de negocio (RAG, triage, LangGraph) se añade en bloques posteriores.
+Registra /health (comprueba que el servicio arranca y llega a la base) y el
+router de /retrieve (app/api/retrieve.py). La lógica de negocio restante
+(triage, LangGraph) se añade en bloques posteriores.
 """
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
+from app.api.retrieve import router as retrieve_router
 from app.core.db import _conectar
 from app.core.logs import configurar_logs
 from app.core.migrations import aplicar_migraciones
@@ -26,6 +28,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="ClaimTrace API", lifespan=lifespan)
+app.include_router(retrieve_router)
 
 
 # PRIMER ENDPOINT DE CLAIMTRACE (Bloque 2/12).
