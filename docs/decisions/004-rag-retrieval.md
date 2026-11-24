@@ -426,6 +426,87 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
     momento, además del identificador de la pasada de `indexaciones` y su
     `hash_corpus`. Así la auditoría no depende de que `clausulas` conserve
     nada.
+- **Concretado el 21-24 nov:** recuperador y `/retrieve` (`770e117`,
+  `7f6d78a`, `eb0cd3f`, `6661c06`, `02a1daa`, `3a4184e`, `0492f8d`). Cumple la
+  «Estructura prevista» y la completa con una tercera capa.
+  - **Contrato (`core/retrieval.py`):** `EvidenceRetriever` recibe la consulta,
+    un `MetadataFilter` (campo y valores permitidos) y `k`, y devuelve
+    `Evidence`. La evidencia lleva, además de `source_id`, puntuación, hash y
+    metadatos, el `titulo` y el `texto`, para que quien cite no tenga que
+    volver a la base. La puntuación sigue siendo de la recuperación y no de la
+    cláusula (aclaración sobre el ADR-003). Errores: `RetrievalError`, un solo
+    tipo para quien llama, con la causa encadenada (precedente:
+    `ErrorEmbeddings`).
+  - **Adaptador (`core/pgvector_retriever.py`):** `PgvectorRetriever` recibe el
+    proveedor de embeddings y una función de conexión (por defecto
+    `_conectar`, D4). Una sola consulta, siempre con parámetros
+    (`%s::vector`, `%s::text`, `%s::text[]`): `metadatos ->> campo = ANY(...)`
+    (concreta el «Filtro por ramo» de D3), orden por distancia coseno y, para
+    desempatar, por `source_id`, y relevancia = 1 − distancia (D2). Valida la
+    consulta, `k` y el tipo del filtro **antes** de pedir el embedding. Antes de
+    buscar comprueba que todo lo guardado en `clausulas` se indexó con el
+    modelo y las dimensiones del proveedor; si no, lanza `RetrievalError`
+    («hay que reindexar»), porque comparar vectores de modelos distintos
+    devolvería resultados sin sentido sin ningún error (cumple «cambiar de
+    modelo es reindexar», D1). Abre una conexión por llamada, sin pool; el pool
+    se decide en el Paso 16.
+  - **Traducción póliza → filtro (`seguros/filtros.py`):** `filtro_por_ramo`
+    convierte el ramo de la póliza en el filtro `ramo ∈ {ramo, comun}`, que
+    mantiene las cláusulas comunes en toda búsqueda (D3: el filtro es
+    obligatorio). Solo acepta un ramo de póliza (`hogar` o `auto`), con
+    coincidencia exacta: `"Hogar"` (mayúscula inicial) y `" hogar"` (con un
+    espacio delante) se rechazan con `RamoError` (subclase de `ValueError`,
+    para poder distinguirla de otros errores de valor). Se prefiere rechazar
+    a corregir en silencio, para que lo que se pidió y lo que se buscó sean lo
+    mismo.
+  - **Tercera capa (`app/api/`):** `app/api/retrieve.py` importa de `core/` y de
+    `seguros/`; `core/` sigue sin importar `seguros/` (ADR-003). Ruta:
+    `services/api/app/api/`. Se descartaron `app/routes/` (el ADR-003 ya habla
+    de la capa `api/`) y poner el endpoint en `main.py` (mezclaría arranque y
+    rutas).
+  - **`POST /retrieve`:** el cuerpo lleva `consulta`, `ramo` y `k`. La consulta
+    se valida (texto no vacío ni en blanco, máximo 2.000 caracteres) sin
+    recortarla: lo que llega es lo que se busca y lo que se devuelve. `k` es un
+    entero estricto (rechaza `"5"`, `5.0` y `true`), con 5 por defecto y entre
+    1 y 10. Los campos desconocidos se rechazan (`extra="forbid"`): un `"K"` en
+    vez de `"k"` da 422 en lugar de usar el valor por defecto sin avisar. La
+    respuesta devuelve la consulta tal cual, el filtro aplicado, `k` y las
+    evidencias, con `relevancia`, `hash_contenido`, `metadatos`, `titulo` y
+    `texto` por cada una. El JSON usa el vocabulario del dominio en español,
+    salvo `source_id` (D5, nota del 4 nov).
+  - **Valores provisionales:** 5 por defecto, 10 como máximo y 2.000 caracteres
+    se fijaron sin medir; el máximo de `k` coincide con el rango de prueba de
+    D2. Se revisan en el Paso 16.
+  - **Recuperador perezoso:** se crea al primer uso (`lru_cache`), no al
+    importar el módulo, para que importarlo no exija clave ni base. Un fallo no
+    queda cacheado: la petición siguiente vuelve a intentarlo. El endpoint es
+    `def`, no `async def`, porque el recuperador bloquea (red y base) y FastAPI
+    ejecuta las `def` en un hilo aparte.
+  - **Errores y trazabilidad:** si falla el recuperador o el proveedor, `503`
+    con el nombre del tipo de excepción como único detalle; el mensaje y la
+    traza van al log del servidor. El log de cada petición lleva el ramo, `k`,
+    la **longitud** de la consulta y el número de evidencias, nunca su texto.
+    Las peticiones rechazadas por validación (422) no se registran como
+    eventos propios; si deben quedar para auditoría se decide en el ADR-005.
+  - **Orden de comprobaciones:** FastAPI resuelve la dependencia del
+    recuperador **antes** de validar el cuerpo. Con `LLM_API_KEY` ausente y un
+    cuerpo inválido, la respuesta es 503 y no 422. Se acepta y queda anotado.
+  - **Completa las «Comprobaciones del adaptador» de la nota del 31 oct:**
+    `embed` rechaza también los elementos que no son texto y los que solo
+    tienen espacios, y el contrato del puerto lo dice (`02a1daa`).
+  - **Seguridad:** `/retrieve` no tiene autenticación ni límite de frecuencia y
+    cada petición cuesta una llamada de embeddings. Es asumible porque el
+    puerto 8000 solo se publica en `127.0.0.1` (D4). Hay que resolverlo antes
+    de exponerlo fuera de localhost.
+  - **Convención de nombres (21 nov):** los identificadores nuevos del núcleo
+    van en inglés; comentarios, documentación y mensajes de error en español;
+    `seguros/` y el JSON de `/retrieve` usan el vocabulario del dominio en
+    español. El núcleo antiguo se renombra en el Paso 17.
+  - **Comprobado el 24 nov:** con casos de `TestClient` (recuperador falso) y
+    contra la API real. Son comprobaciones manuales, sin pruebas automáticas
+    todavía; las sustituye `pytest` en el Paso 17. Relevancias observadas (no
+    es calibración): unos 0,74 la mejor para una consulta de hogar y unos
+    0,38 para una de auto.
 
 ### D6. LangChain
 - **Decisión:** el Bloque 4 no usa LangChain: `psycopg` y el SDK de OpenAI
@@ -485,6 +566,9 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
   y `abstencion` (verdadera si ninguna lo supera). La abstención es un
   resultado normal, no un error. El umbral empieza sin aplicarse y se fija
   tras medir en desarrollo.
+  - **Concretado el 24 nov:** `/retrieve` ya incluye `umbral_aplicado`,
+  `abstencion` y `supera_umbral` en la respuesta, con valor nulo mientras el
+  umbral no se aplica. Así el formato no cambia al fijarlo en el Paso 16.
 - **D8b. Dónde vive:** como constante en `seguros/`, versionada en Git, que
   declara el modelo con el que se calibró. Descartadas: variable de entorno
   (no queda versionada), tabla en la base (prematuro) y parámetro de la
@@ -521,9 +605,13 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
   superusuario sigue en uso hasta el Bloque 7; las dependencias indirectas
   flotan; el umbral no se puede calibrar con rigor con un solo caso de
   abstención por similitud; con una única etiqueta por caso, una cláusula
-  equivalente cuenta como fallo; la comparación con `3-large` está pendiente.
+  equivalente cuenta como fallo; la comparación con `3-large` está pendiente;
+  `/retrieve` no tiene autenticación ni límite de frecuencia (solo escucha en
+  `127.0.0.1`); y `k`, su máximo y el límite de la consulta son provisionales
+  hasta medir.
 - **Cuándo se revisaría:** D1, si la comparación con `3-large` o la ingesta de
   PDF lo piden; D4, antes de la tabla de auditoría (ADR-005); D5 y D6, con la
-  ingesta de PDF; D7b, en el Bloque 7; D7, cuando la 3.13 se acerque al fin de
-  su soporte (~octubre de 2029) o si LangGraph (Fase 2) exigiera otra versión;
-  D8, si se amplían los casos de abstención.
+  ingesta de PDF; D5 (`/retrieve`), antes de exponerlo fuera de localhost y al
+  medir en el Paso 16 (valores provisionales); D7b, en el Bloque 7; D7, cuando
+  la 3.13 se acerque al fin de su soporte (~octubre de 2029) o si LangGraph
+  (Fase 2) exigiera otra versión; D8, si se amplían los casos de abstención.
