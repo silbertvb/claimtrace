@@ -39,5 +39,6 @@ class EmbeddingProvider(ABC):
         """Convierte cada texto en un vector.
 
         Devuelve una lista con un vector por texto, en el mismo orden que
-        `textos`. Lanza ErrorEmbeddings si no puede cumplirlo.
+        `textos`. Lanza ErrorEmbeddings si la lista esta vacia, si algun
+        texto no es str o esta en blanco, o si no puede cumplirlo.
         """

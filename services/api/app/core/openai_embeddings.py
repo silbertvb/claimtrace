@@ -34,8 +34,14 @@ class OpenAIEmbeddings(EmbeddingProvider):
     def embed(self, textos: list[str]) -> list[list[float]]:
         if not textos:
             raise ErrorEmbeddings("la lista de textos esta vacia")
-        if any(not texto for texto in textos):
-            raise ErrorEmbeddings("hay un texto vacio en la lista")
+        # No basta con 'not texto': un texto de solo espacios pasaria y se
+        # pagaria un vector sin sentido. isinstance va primero porque
+        # .strip() fallaria con AttributeError si llega None o un numero.
+        if any(
+            not isinstance(texto, str) or not texto.strip()
+            for texto in textos
+        ):
+            raise ErrorEmbeddings("hay un texto vacio o en blanco en la lista")
 
         try:
             respuesta = self._cliente.embeddings.create(
