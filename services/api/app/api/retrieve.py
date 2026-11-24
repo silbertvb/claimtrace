@@ -34,8 +34,8 @@ router = APIRouter()
 class RetrieveRequest(BaseModel):
     """Cuerpo de POST /retrieve."""
 
-    # Un campo desconocido (por ejemplo "K" en vez de "k") da error en vez
-    # de ignorarse y usar el valor por defecto sin avisar.
+    # Con 'forbid', un campo desconocido (por ejemplo "K" en vez de "k") da
+    # error en vez de ignorarse y usar el valor por defecto sin avisar.
     model_config = ConfigDict(extra="forbid")
 
     consulta: str = Field(max_length=MAX_QUERY_LENGTH)
