@@ -2,6 +2,62 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-11-25 · Bloque 4: decisiones del Paso 15 en el ADR-004
+
+### Cambiado
+- ADR-004, D5: nota «Concretado el 21-24 nov» (contrato y adaptador del recuperador, traducción póliza → filtro, tercera capa `app/api/`, `POST /retrieve`, errores y trazabilidad, seguridad y convención de nombres). D8a: `/retrieve` ya devuelve `umbral_aplicado`, `abstencion` y `supera_umbral` con valor nulo hasta fijar el umbral. Consecuencias: se añaden los riesgos de `/retrieve` sin autenticación ni límite de frecuencia y de los valores provisionales (`3e5b407`).
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D5 y D8.
+
+## 2026-11-24 · Bloque 4: recuperador pgvector, filtro por ramo y `POST /retrieve`
+
+### Añadido
+- `app/core/pgvector_retriever.py`: `PgvectorRetriever`, el adaptador del puerto `EvidenceRetriever` sobre la tabla `clausulas`. Valida la consulta, `k` y el filtro antes de pedir el embedding, ordena por distancia coseno con desempate por `source_id` y lanza `RetrievalError` si lo indexado no coincide con el modelo y las dimensiones del proveedor o si falla la base (`eb0cd3f`).
+- `app/seguros/filtros.py`: `filtro_por_ramo(ramo)`, que convierte el ramo de la póliza (`hogar` o `auto`) en el filtro «ese ramo más `comun`», y `RamoError` (subclase de `ValueError`) para cualquier otro valor, con coincidencia exacta (`6661c06`).
+- `app/api/retrieve.py` (capa nueva `app/api/`): `POST /retrieve`, con `consulta`, `ramo` y `k` (5 por defecto, entre 1 y 10, entero estricto). Devuelve la consulta tal cual, el filtro aplicado y las evidencias con `relevancia`, `hash_contenido`, `metadatos`, `titulo` y `texto`. Rechaza campos desconocidos (`extra="forbid"`) y, si falla el recuperador, responde `503` con solo el tipo de la excepción (`3a4184e`, comentario aclarado en `0492f8d`).
+
+### Cambiado
+- `OpenAIEmbeddings.embed` rechaza con `ErrorEmbeddings` los textos que no son `str` o están en blanco, y el docstring de `EmbeddingProvider.embed` documenta esas entradas. Se corrige el salto de línea final de `openai_embeddings.py` y `embeddings.py` (`02a1daa`).
+- `app/main.py`: registra el router de `/retrieve`, reescribe el docstring y corrige el salto de línea final. `docker-compose.yml`: el comentario del servicio `api` dice «Por ahora expone /health y /retrieve.» (`3a4184e`).
+
+### Verificado
+- `pycodestyle`, `pyflakes` y ASCII sin avisos en los archivos nuevos (`pgvector_retriever.py`, `filtros.py`, `retrieve.py`). En los antiguos se compara con HEAD: siguen los `E501` de `openai_embeddings.py` (cinco), `embeddings.py` (uno) y `main.py` (línea 51), anteriores a estos cambios.
+- `PgvectorRetriever` contra la base real, con un proveedor falso: 12 casos (la cláusula usada como consulta sale la primera con relevancia 1.0; un campo de filtro malicioso no ejecuta SQL; modelo distinto y base caída lanzan `RetrievalError`).
+- `filtro_por_ramo` con el recuperador real: `hogar` devuelve 33 evidencias y `auto` 32, sin ramos cruzados. `embed` contra el código real: 8 casos (7 rechazos y un texto normal que devuelve 1 vector de 1536).
+- `POST /retrieve` contra la API real: 8 casos (dos consultas válidas con `k=5`; `ramo` con mayúscula, consulta en blanco, `k` como texto, `k=11`, campo extra y consulta de 2001 caracteres dan `422` con su mensaje). Además, 17 casos de `TestClient` con un recuperador falso, fuera del repositorio.
+- Relevancias observadas (no es calibración): unos 0,74 la mejor para una consulta de hogar y unos 0,38 para una de auto.
+- Sin probar con `pytest`: todo lo anterior son comprobaciones manuales; las sustituye `pytest` en el Paso 17.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D5 (la nota se añade el 25 nov).
+- Descartados: `app/routes/` para la capa HTTP (el ADR-003 ya habla de `api/`), crear el recuperador al importar el módulo y devolver el mensaje completo de la excepción en el `503`.
+- `/retrieve` no tiene autenticación ni límite de frecuencia y cada petición cuesta una llamada de embeddings; solo es accesible desde `127.0.0.1`. Hay que resolverlo antes de exponerlo.
+- `k`, su máximo (10) y el límite de la consulta (2.000 caracteres) son provisionales hasta medir en el Paso 16.
+
+## 2026-11-23 · Bloque 4: contrato del recuperador
+
+### Añadido
+- `app/core/retrieval.py`: `RetrievalError`, `MetadataFilter`, `Evidence` y el puerto `EvidenceRetriever` (`retrieve(query, filter, k)`), sin dependencias externas. El resultado va ordenado por relevancia, devolver menos de `k` no es un error y la consulta no se recorta (`7f6d78a`).
+
+### Verificado
+- `pycodestyle`, `pyflakes` y ASCII sin avisos. Script de comprobación con las 15 salidas esperadas. API viva (`42 clausulas, 0 embebidas, 0 eliminadas`) y `/health` con `ok`.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D5.
+
+## 2026-11-21 · Bloque 4: ayudante de vectores en el núcleo
+
+### Cambiado
+- `_vector_texto` pasa de `app/seguros/indexador.py` a `app/core/pgvector.py` como `vector_to_text`, sin cambiar su comportamiento, para que el recuperador y el indexador compartan la misma conversión (`770e117`).
+
+### Verificado
+- `pycodestyle` y `pyflakes` sin avisos. Script que compara la función nueva con la antigua en cuatro casos. Arranque de la API con `42 clausulas, 0 embebidas, 0 eliminadas` y `/health` con `ok`.
+- Antes del commit se detectó que la llamada del indexador seguía con el nombre antiguo; se corrigió.
+
+### Decisiones
+- Convención de nombres: los identificadores nuevos del núcleo van en inglés y el núcleo antiguo se renombra en el Paso 17. Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D5.
+
 ## 2026-11-16 · Bloque 4: logs compartidos y errores del indexador
 
 ### Añadido
