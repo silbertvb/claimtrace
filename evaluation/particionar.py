@@ -36,7 +36,7 @@ def estrato(caso):
 
 
 def huella(claim_id):
-    """SHA-256 del claim_id en hexadecimal: orden estable en cualquier equipo."""
+    """SHA-256 del claim_id en hexadecimal: orden estable entre equipos."""
     return hashlib.sha256(claim_id.encode("utf-8")).hexdigest()
 
 
@@ -47,8 +47,9 @@ def n_desarrollo(n):
 
 def main():
     # AVISO: el reparto ya esta fijado y commiteado antes de medir.
-    # Cambiar REGRESION, la formula, el hash o los datos cambia el resultado e invalida
-    # lo documentado en docs/evaluation.md. No tocar sin decision explicita.
+    # Cambiar REGRESION, la formula, el hash o los datos cambia el resultado
+    # e invalida lo documentado en docs/evaluation.md. No tocar sin decision
+    # explicita.
 
     with open(ENTRADA, encoding="utf-8") as f:
         casos = json.load(f)
@@ -58,7 +59,9 @@ def main():
     ids = {c["claim_id"] for c in casos}
     faltan = [i for i in REGRESION if i not in ids]
     if faltan:
-        raise ValueError(f"Casos de regresion que no existen en los datos: {faltan}")
+        raise ValueError(
+            f"Casos de regresion que no existen en los datos: {faltan}"
+        )
 
     # grupos: claim_id -> "desarrollo" | "evaluacion" | "regresion".
     # se rellena aqui (regresion) y en el bucle de abajo (los demas).
@@ -72,8 +75,9 @@ def main():
             por_estrato[estrato(caso)].append(caso["claim_id"])
 
     # Cada estrato se reparte por separado (eso lo hace "estratificado").
-    # Ordenar por SHA-256 da un orden que parece aleatorio pero es siempre el mismo.
-    # Los primeros `corte` van a desarrollo y el resto a evaluación.
+    # Ordenar por SHA-256 da un orden que parece aleatorio pero es siempre
+    # el mismo.
+    # Los primeros `corte` van a desarrollo y el resto a evaluacion.
     # detalle: recuento por estrato, para el JSON y el resumen final.
     detalle = {}
     for nombre in sorted(por_estrato):
@@ -102,7 +106,8 @@ def main():
     # (y git no muestre diferencias falsas)
     resultado = {
         "regla": (
-            "Estrato = motivo_abstencion si hay abstencion, destino_esperado si no. "
+            "Estrato = motivo_abstencion si hay abstencion, "
+            "destino_esperado si no. "
             "Orden dentro del estrato: SHA-256 de claim_id, ascendente. "
             "Desarrollo = los primeros (4n + 3) // 6 de cada estrato; "
             "el resto, evaluacion. Casos de regresion apartados."
@@ -120,7 +125,10 @@ def main():
 
     print("Recuentos:", recuentos)
     for nombre, d in detalle.items():
-        print(f"  {nombre}: n={d['n']} desarrollo={d['desarrollo']} evaluacion={d['evaluacion']}")
+        print(
+            f"  {nombre}: n={d['n']} desarrollo={d['desarrollo']} "
+            f"evaluacion={d['evaluacion']}"
+        )
 
 
 if __name__ == "__main__":
