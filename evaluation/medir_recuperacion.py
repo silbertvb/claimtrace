@@ -1,11 +1,13 @@
-"""Medida de la recuperacion de ClaimTrace (Paso 16).
+"""Medida de la recuperacion de ClaimTrace.
 
 Trata a /retrieve como caja negra: no importa nada de app/ (ADR-004) y solo
 usa la libreria estandar.
 
-Subpaso 16.1: carga data/reclamaciones.json, data/polizas.json y
+Carga data/reclamaciones.json, data/polizas.json y
 evaluation/particion.json, y valida todos los casos antes de hacer ninguna
 peticion.
+
+Funciones puras del recall (sin red ni archivos).
 """
 
 import json
@@ -126,6 +128,33 @@ def validar_casos(casos, polizas, particion):
     if problemas:
         raise MedicionError("; ".join(problemas))
     return por_grupo
+
+
+def _comparar(esperadas, devueltas, k):
+    """Valida la entrada y devuelve (esperadas, encontradas) como conjuntos.
+
+    Las esperadas son las clausulas que debia devolver /retrieve; las
+    devueltas son los source_id que devolvio, en orden de relevancia.
+    Una clausula repetida en las esperadas cuenta una sola vez.
+    """
+    if not esperadas:
+        raise ValueError("esperadas esta vacio: el recall no esta definido")
+    if k < 1:
+        raise ValueError(f"k debe ser 1 o mayor, no {k}")
+    esperadas = set(esperadas)
+    return esperadas, esperadas & set(devueltas[:k])
+
+
+def recall_en_k(esperadas, devueltas, k):
+    """Fraccion de las esperadas que estan entre las k primeras devueltas."""
+    esperadas, encontradas = _comparar(esperadas, devueltas, k)
+    return len(encontradas) / len(esperadas)
+
+
+def todas_recuperadas(esperadas, devueltas, k):
+    """True si todas las esperadas estan entre las k primeras devueltas."""
+    esperadas, encontradas = _comparar(esperadas, devueltas, k)
+    return encontradas == esperadas
 
 
 def resumir(por_grupo):
