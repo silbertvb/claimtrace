@@ -224,3 +224,6 @@ data/vectorstore/
 data/contratos_generados/
 n8n_data/
 *.sqlite
+
+# Salidas de prueba de la medida de recuperacion
+evaluation/resultados/prueba/

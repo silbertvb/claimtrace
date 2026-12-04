@@ -10,25 +10,32 @@ peticion.
 Funciones puras del recall (sin red ni archivos).
 
 El cliente HTTP llama a /retrieve y mide la latencia de cada llamada.
+
+Cada ejecucion mide un grupo (--grupo) y guarda un JSON en
+evaluation/resultados/ (o en resultados/prueba/ con --prueba).
 """
 
+import argparse
 import json
 import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 RECLAMACIONES = RAIZ / "data" / "reclamaciones.json"
 POLIZAS = RAIZ / "data" / "polizas.json"
 PARTICION = RAIZ / "evaluation" / "particion.json"
+RESULTADOS = RAIZ / "evaluation" / "resultados"
 
 # Los tres grupos validos de 'particion.json'. Cualquier otro valor es un error
 GRUPOS = ("desarrollo", "evaluacion", "regresion")
 
 URL_RETRIEVE = "http://127.0.0.1:8000/retrieve"
 TIMEOUT_S = 120  # tiempo maximo de espera por llamada HTTP, en segundos
+K_MAXIMO = 10  # maximo que admite /retrieve; se puede medir menos, pero no mas
 
 
 class MedicionError(Exception):
@@ -165,6 +172,29 @@ def todas_recuperadas(esperadas, devueltas, k):
     return encontradas == esperadas
 
 
+# Recall para cada k de 1 a k_max a partir de una sola lista de devueltas
+# (la de k_max). Supone que el top-k es un prefijo del top-k_max, porque la
+# busqueda es exacta; se comprueba a mano una vez al medir desarrollo.
+def recall_por_k(esperadas, devueltas, k_max):
+    """Diccionario k -> recall_en_k, para k de 1 a k_max."""
+    if k_max < 1:
+        raise ValueError(f"k_max debe ser 1 o mayor, no {k_max}")
+    return {
+        k: recall_en_k(esperadas, devueltas, k) for k in range(1, k_max + 1)
+    }
+
+
+# Igual que recall_por_k, con los mismos prefijos del top-k_max.
+def todas_recuperadas_por_k(esperadas, devueltas, k_max):
+    """Diccionario k -> todas_recuperadas, para k de 1 a k_max."""
+    if k_max < 1:
+        raise ValueError(f"k_max debe ser 1 o mayor, no {k_max}")
+    return {
+        k: todas_recuperadas(esperadas, devueltas, k)
+        for k in range(1, k_max + 1)
+    }
+
+
 def comprobar_respuesta(datos, consulta):
     """Falla si la respuesta no tiene la forma esperada.
 
@@ -213,28 +243,256 @@ def llamar_retrieve(consulta, ramo, k, url=URL_RETRIEVE, timeout=TIMEOUT_S):
     return datos, latencia_ms
 
 
-def resumir(por_grupo):
-    """Imprime, por grupo, cuantos casos hay y cuantos se consultaran."""
-    for grupo, registros in por_grupo.items():
-        con_ramo = [r for r in registros if r["ramo"] is not None]
-        medibles = [r for r in con_ramo if r["esperadas"]]
-        omitidos = [r["claim_id"] for r in registros if r["ramo"] is None]
-        print(
-            f"{grupo}: casos={len(registros)} con_ramo={len(con_ramo)} "
-            f"omitidos={len(omitidos)} medibles={len(medibles)}"
+def fuentes_devueltas(respuesta):
+    """Lista de source_id de la respuesta, en orden de relevancia."""
+    try:
+        return [e["source_id"] for e in respuesta["evidencias"]]
+    except (KeyError, TypeError) as error:
+        raise MedicionError("una evidencia no tiene source_id") from error
+
+
+def incumplimientos_filtro(respuesta, ramo):
+    """Lista de problemas del filtro de ramo en la respuesta.
+
+    El filtro aplicado debe ser el ramo del caso y "comun", y cada
+    evidencia debe ser de uno de esos dos ramos. Lista vacia si todo
+    es correcto.
+    """
+    permitidos = {ramo, "comun"}
+    problemas = []
+    filtro = respuesta.get("filtro_aplicado") or {}
+    valores = set(filtro.get("valores") or [])
+    if filtro.get("campo") != "ramo" or valores != permitidos:
+        problemas.append(f"filtro_aplicado inesperado: {filtro}")
+    for evidencia in respuesta["evidencias"]:
+        ramo_evidencia = (evidencia.get("metadatos") or {}).get("ramo")
+        if ramo_evidencia not in permitidos:
+            problemas.append(
+                f"{evidencia.get('source_id')}: ramo {ramo_evidencia!r} "
+                "fuera del filtro"
+            )
+    return problemas
+
+
+def parsear_argumentos(argv=None):
+    """Lee y valida los argumentos de la linea de comandos.
+
+    Un argumento no valido termina con codigo 2 (lo decide argparse).
+    """
+    parser = argparse.ArgumentParser(
+        description="Mide la recuperacion de /retrieve sobre un grupo."
+    )
+    parser.add_argument("--grupo", required=True, choices=GRUPOS)
+    parser.add_argument(
+        "--k",
+        type=int,
+        help=f"k de la medida, de 1 a {K_MAXIMO}; obligatorio salvo en "
+        "desarrollo, donde vale por defecto el maximo",
+    )
+    parser.add_argument(
+        "--prueba",
+        action="store_true",
+        help="guarda el JSON en resultados/prueba/ (no vale con evaluacion)",
+    )
+    args = parser.parse_args(argv)
+    if args.k is None:
+        if args.grupo != "desarrollo":
+            parser.error(f"--k es obligatorio con --grupo {args.grupo}")
+        args.k = K_MAXIMO
+    if not 1 <= args.k <= K_MAXIMO:
+        parser.error(f"--k debe estar entre 1 y {K_MAXIMO}")
+    if args.prueba and args.grupo == "evaluacion":
+        parser.error("--prueba no se admite con --grupo evaluacion")
+    return args
+
+
+def comprobar_evaluacion_unica(grupo, carpeta):
+    """Impide una segunda ejecucion oficial de evaluacion."""
+    if grupo != "evaluacion":
+        return
+    previos = sorted(carpeta.glob("evaluacion-*.json"))
+    if previos:
+        raise MedicionError(
+            f"ya existe {previos[0].name}: la evaluacion se ejecuta "
+            "una sola vez"
         )
-        if omitidos:
-            print("  sin poliza, omitidos: " + ", ".join(omitidos))
 
 
+def consultar_caso(registro, url=URL_RETRIEVE):
+    """Consulta un caso con el k maximo y devuelve su resultado."""
+    datos, latencia_ms = llamar_retrieve(
+        registro["consulta"], registro["ramo"], K_MAXIMO, url=url
+    )
+    fuentes_devueltas(datos)
+    evidencias = [
+        {
+            "source_id": e["source_id"],
+            "relevancia": e.get("relevancia"),
+            "supera_umbral": e.get("supera_umbral"),
+            "hash_contenido": e.get("hash_contenido"),
+            "ramo": (e.get("metadatos") or {}).get("ramo"),
+        }
+        for e in datos["evidencias"]
+    ]
+    return {
+        "claim_id": registro["claim_id"],
+        "ramo": registro["ramo"],
+        "estrato": registro["estrato"],
+        "consulta": registro["consulta"],
+        "esperadas": registro["esperadas"],
+        "latencia_ms": round(latencia_ms, 1),
+        "incumplimientos_filtro": incumplimientos_filtro(
+            datos, registro["ramo"]
+        ),
+        "evidencias": evidencias,
+    }
+
+
+def ejecutar_grupo(registros, url=URL_RETRIEVE):
+    """Consulta los casos con poliza y devuelve (resultados, omitidos)."""
+    resultados = []
+    omitidos = []
+    for registro in registros:
+        if registro["ramo"] is None:
+            omitidos.append(
+                {"claim_id": registro["claim_id"], "motivo": "sin poliza"}
+            )
+            continue
+        resultados.append(consultar_caso(registro, url))
+    return resultados, omitidos
+
+
+def resumen_de_resultados(grupo, k, resultados):
+    """Resumen de una ejecucion, medido en los k primeros de cada caso.
+
+    Los casos sin esperadas se consultan pero no entran en el recall. La
+    latencia media y la maxima no cuentan la primera llamada, que crea el
+    recuperador.
+    """
+    recalls = []
+    completos = 0
+    fallos = []
+    for r in resultados:
+        if not r["esperadas"]:
+            continue
+        devueltas = [e["source_id"] for e in r["evidencias"]]
+        recalls.append(recall_en_k(r["esperadas"], devueltas, k))
+        if todas_recuperadas(r["esperadas"], devueltas, k):
+            completos += 1
+        elif grupo == "regresion":
+            fallos.append(r["claim_id"])
+    resto = [r["latencia_ms"] for r in resultados[1:]]
+    return {
+        "k": k,
+        "consultados": len(resultados),
+        "medibles": len(recalls),
+        "recall_medio": round(sum(recalls) / len(recalls), 4)
+        if recalls
+        else None,
+        "todas_recuperadas": completos,
+        "casos_con_incumplimientos_filtro": sum(
+            1 for r in resultados if r["incumplimientos_filtro"]
+        ),
+        "fallos_regresion": fallos if grupo == "regresion" else None,
+        "latencia_media_ms": round(sum(resto) / len(resto), 1)
+        if resto
+        else None,
+        "latencia_max_ms": max(resto) if resto else None,
+    }
+
+
+def construir_salida(grupo, k, prueba, ahora, url, resultados, omitidos):
+    """Diccionario que se guarda como JSON de la ejecucion."""
+    return {
+        "ejecucion": {
+            "grupo": grupo,
+            "k": k,
+            "k_pedido": K_MAXIMO,
+            "prueba": prueba,
+            "fecha_utc": ahora.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "url": url,
+            "latencia_primera_ms": (
+                resultados[0]["latencia_ms"] if resultados else None
+            ),
+        },
+        "omitidos": omitidos,
+        "resumen": resumen_de_resultados(grupo, k, resultados),
+        "casos": resultados,
+    }
+
+
+def escribir_salida(salida, carpeta, nombre):
+    """Escribe el JSON en UTF-8 con LF; falla si el archivo ya existe."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / nombre
+    try:
+        with open(ruta, "x", encoding="utf-8", newline="\n") as f:
+            json.dump(salida, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    except OSError as error:
+        raise MedicionError(f"No se puede escribir {ruta}: {error}") from error
+    return ruta
+
+
+def mostrar_resumen(grupo, salida, ruta):
+    """Imprime el resumen de la ejecucion."""
+    resumen = salida["resumen"]
+    omitidos = salida["omitidos"]
+    print(
+        f"{grupo} (k={resumen['k']}): consultados={resumen['consultados']} "
+        f"omitidos={len(omitidos)} medibles={resumen['medibles']}"
+    )
+    if omitidos:
+        print("  sin poliza, omitidos: " + ", ".join(
+            o["claim_id"] for o in omitidos
+        ))
+    print(
+        f"  recall medio: {resumen['recall_medio']} | todas recuperadas: "
+        f"{resumen['todas_recuperadas']}/{resumen['medibles']}"
+    )
+    print(
+        "  casos con incumplimientos del filtro: "
+        f"{resumen['casos_con_incumplimientos_filtro']}"
+    )
+    if resumen["fallos_regresion"] is not None:
+        print(f"  fallos de regresion: {resumen['fallos_regresion']}")
+    print(
+        f"  latencia: primera={salida['ejecucion']['latencia_primera_ms']}"
+        f" ms, media={resumen['latencia_media_ms']} ms, "
+        f"max={resumen['latencia_max_ms']} ms (sin la primera)"
+    )
+    print(f"  guardado en: {ruta}")
+
+
+# Codigos de salida: 0 si todo es correcto; 1 si hay un error de medida o si
+# la medida termina con incumplimientos (el mensaje de stderr los
+# distingue); 2 si los argumentos no son validos (lo decide argparse).
 def main():
+    args = parsear_argumentos()
+    carpeta = RESULTADOS / "prueba" if args.prueba else RESULTADOS
     try:
         casos, polizas, particion = cargar_datos()
         por_grupo = validar_casos(casos, polizas, particion)
+        comprobar_evaluacion_unica(args.grupo, carpeta)
+        ahora = datetime.now(timezone.utc)
+        resultados, omitidos = ejecutar_grupo(por_grupo[args.grupo])
+        salida = construir_salida(
+            args.grupo, args.k, args.prueba, ahora, URL_RETRIEVE,
+            resultados, omitidos,
+        )
+        nombre = f"{args.grupo}-{ahora.strftime('%Y%m%dT%H%M%SZ')}.json"
+        ruta = escribir_salida(salida, carpeta, nombre)
     except MedicionError as error:
         print(f"Error: {error}", file=sys.stderr)
         sys.exit(1)
-    resumir(por_grupo)
+    mostrar_resumen(args.grupo, salida, ruta)
+    resumen = salida["resumen"]
+    if (
+        resumen["casos_con_incumplimientos_filtro"]
+        or resumen["fallos_regresion"]
+    ):
+        print("Incumplimientos: revisa el resumen y el JSON.", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
