@@ -8,10 +8,15 @@ evaluation/particion.json, y valida todos los casos antes de hacer ninguna
 peticion.
 
 Funciones puras del recall (sin red ni archivos).
+
+El cliente HTTP llama a /retrieve y mide la latencia de cada llamada.
 """
 
 import json
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -21,6 +26,9 @@ PARTICION = RAIZ / "evaluation" / "particion.json"
 
 # Los tres grupos validos de 'particion.json'. Cualquier otro valor es un error
 GRUPOS = ("desarrollo", "evaluacion", "regresion")
+
+URL_RETRIEVE = "http://127.0.0.1:8000/retrieve"
+TIMEOUT_S = 120  # tiempo maximo de espera por llamada HTTP, en segundos
 
 
 class MedicionError(Exception):
@@ -155,6 +163,54 @@ def todas_recuperadas(esperadas, devueltas, k):
     """True si todas las esperadas estan entre las k primeras devueltas."""
     esperadas, encontradas = _comparar(esperadas, devueltas, k)
     return encontradas == esperadas
+
+
+def comprobar_respuesta(datos, consulta):
+    """Falla si la respuesta no tiene la forma esperada.
+
+    Debe ser un objeto con una lista "evidencias" y devolver la misma
+    consulta que se envio, para asegurar que el texto no se altero.
+    """
+    if not isinstance(datos, dict) or not isinstance(
+        datos.get("evidencias"), list
+    ):
+        raise MedicionError("la respuesta no trae una lista de evidencias")
+    if datos.get("consulta") != consulta:
+        raise MedicionError("la consulta de la respuesta no coincide")
+
+
+def llamar_retrieve(consulta, ramo, k, url=URL_RETRIEVE, timeout=TIMEOUT_S):
+    """Llama a POST /retrieve y devuelve (respuesta, latencia_ms).
+
+    Cualquier fallo (API apagada, 422, 503, tiempo agotado o respuesta
+    que no es JSON) se convierte en MedicionError. Ignora los proxies del
+    sistema: la API es local.
+    """
+    cuerpo = json.dumps({"consulta": consulta, "ramo": ramo, "k": k})
+    peticion = urllib.request.Request(
+        url,
+        data=cuerpo.encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    inicio = time.perf_counter()
+    try:
+        with abridor.open(peticion, timeout=timeout) as respuesta:
+            bruto = respuesta.read()
+        latencia_ms = (time.perf_counter() - inicio) * 1000
+        datos = json.loads(bruto.decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detalle = error.read().decode("utf-8", errors="replace")[:300]
+        raise MedicionError(
+            f"/retrieve respondio {error.code}: {detalle}"
+        ) from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise MedicionError(f"No se puede llamar a {url}: {error}") from error
+    except ValueError as error:
+        raise MedicionError(f"La respuesta no es JSON: {error}") from error
+    comprobar_respuesta(datos, consulta)
+    return datos, latencia_ms
 
 
 def resumir(por_grupo):
