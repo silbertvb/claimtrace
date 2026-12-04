@@ -10,10 +10,13 @@ from openai import OpenAI, OpenAIError
 
 from app.core.embeddings import EmbeddingProvider, ErrorEmbeddings
 
-# Valores de partida, sin medicion (decision 8 del Paso 12). Se ajustaran tras
-# medir con llamadas reales. El SDK usa por defecto 600 s y 2 reintentos.
+# El SDK usa por defecto 600 s y 2 reintentos. TIMEOUT_SEGUNDOS es un valor
+# de partida, sin medir. Con 2 reintentos (unos 1,5 s de espera en total)
+# fallaron de forma esporadica las primeras llamadas tras un rato sin uso por
+# un fallo de resolucion de DNS que dura mas que eso. Con 4 reintentos se
+# cubren unos 7 s.
 TIMEOUT_SEGUNDOS = 30
-MAX_REINTENTOS = 2
+MAX_REINTENTOS = 4
 
 
 class OpenAIEmbeddings(EmbeddingProvider):
