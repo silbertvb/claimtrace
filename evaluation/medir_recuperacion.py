@@ -13,6 +13,9 @@ El cliente HTTP llama a /retrieve y mide la latencia de cada llamada.
 
 Cada ejecucion mide un grupo (--grupo) y guarda un JSON en
 evaluation/resultados/ (o en resultados/prueba/ con --prueba).
+
+Con --barrido calcula, sin llamar a la API, el recall para cada k a
+partir del JSON de una ejecucion de desarrollo.
 """
 
 import argparse
@@ -282,7 +285,7 @@ def parsear_argumentos(argv=None):
     parser = argparse.ArgumentParser(
         description="Mide la recuperacion de /retrieve sobre un grupo."
     )
-    parser.add_argument("--grupo", required=True, choices=GRUPOS)
+    parser.add_argument("--grupo", choices=GRUPOS)
     parser.add_argument(
         "--k",
         type=int,
@@ -294,7 +297,21 @@ def parsear_argumentos(argv=None):
         action="store_true",
         help="guarda el JSON en resultados/prueba/ (no vale con evaluacion)",
     )
+    parser.add_argument(
+        "--barrido",
+        metavar="ARCHIVO",
+        help="calcula el recall para cada k a partir del JSON de una "
+        "ejecucion de desarrollo, sin llamar a la API",
+    )
     args = parser.parse_args(argv)
+    if args.barrido is not None:
+        if args.grupo or args.k is not None or args.prueba:
+            parser.error(
+                "--barrido no se combina con --grupo, --k ni --prueba"
+            )
+        return args
+    if args.grupo is None:
+        parser.error("--grupo es obligatorio salvo con --barrido")
     if args.k is None:
         if args.grupo != "desarrollo":
             parser.error(f"--k es obligatorio con --grupo {args.grupo}")
@@ -464,11 +481,98 @@ def mostrar_resumen(grupo, salida, ruta):
     print(f"  guardado en: {ruta}")
 
 
+def calcular_barrido(resultados, k_max):
+    """Recall medio y casos completos para cada k de 1 a k_max.
+
+    Solo cuentan los casos con esperadas. Devuelve un diccionario con los
+    casos medibles, una fila por k y los casos con recall menor que 1 en
+    k_max.
+    """
+    medibles = [r for r in resultados if r["esperadas"]]
+    if not medibles:
+        raise MedicionError("el JSON no tiene casos con esperadas")
+    por_caso = []
+    for r in medibles:
+        devueltas = [e["source_id"] for e in r["evidencias"]]
+        por_caso.append((
+            r["claim_id"],
+            recall_por_k(r["esperadas"], devueltas, k_max),
+            todas_recuperadas_por_k(r["esperadas"], devueltas, k_max),
+        ))
+    filas = []
+    for k in range(1, k_max + 1):
+        filas.append({
+            "k": k,
+            "recall_medio": sum(rec[k] for _, rec, _ in por_caso)
+            / len(por_caso),
+            "completos": sum(1 for _, _, todas in por_caso if todas[k]),
+        })
+    incompletos = [
+        (claim_id, rec[k_max]) for claim_id, rec, _ in por_caso
+        if rec[k_max] < 1
+    ]
+    return {
+        "medibles": len(por_caso),
+        "filas": filas,
+        "incompletos": incompletos,
+    }
+
+
+def barrido_de_archivo(ruta):
+    """Calcula el barrido de k a partir del JSON de una ejecucion.
+
+    Solo se admite el grupo desarrollo: el barrido sirve para elegir el k
+    y no debe hacerse sobre los casos de evaluacion.
+    """
+    datos = cargar_json(ruta)
+    try:
+        grupo = datos["ejecucion"]["grupo"]
+        k_max = datos["ejecucion"]["k_pedido"]
+        if grupo != "desarrollo":
+            raise MedicionError(
+                f"el barrido solo se hace sobre desarrollo, no sobre {grupo}"
+            )
+        return calcular_barrido(datos["casos"], k_max)
+    except (KeyError, TypeError, ValueError) as error:
+        raise MedicionError(
+            f"{ruta} no tiene el formato de una ejecucion: {error!r}"
+        ) from error
+
+
+def mostrar_barrido(nombre, barrido):
+    """Imprime la tabla del barrido de k."""
+    n = barrido["medibles"]
+    print(f"Barrido de k sobre {nombre} ({n} casos medibles)")
+    print("   k  recall medio  todas recuperadas")
+    for fila in barrido["filas"]:
+        print(
+            f"{fila['k']:>4}  {fila['recall_medio']:>12.4f}  "
+            f"{fila['completos']:>9}/{n}"
+        )
+    k_max = barrido["filas"][-1]["k"]
+    if barrido["incompletos"]:
+        casos = ", ".join(
+            f"{claim_id} ({recall:.2f})"
+            for claim_id, recall in barrido["incompletos"]
+        )
+        print(f"Con recall menor que 1 en k={k_max}: {casos}")
+    else:
+        print(f"Todos los casos llegan a recall 1 en k={k_max}")
+
+
 # Codigos de salida: 0 si todo es correcto; 1 si hay un error de medida o si
 # la medida termina con incumplimientos (el mensaje de stderr los
 # distingue); 2 si los argumentos no son validos (lo decide argparse).
 def main():
     args = parsear_argumentos()
+    if args.barrido is not None:
+        try:
+            barrido = barrido_de_archivo(args.barrido)
+        except MedicionError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            sys.exit(1)
+        mostrar_barrido(Path(args.barrido).name, barrido)
+        return
     carpeta = RESULTADOS / "prueba" if args.prueba else RESULTADOS
     try:
         casos, polizas, particion = cargar_datos()
