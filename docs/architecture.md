@@ -1,7 +1,9 @@
 # Arquitectura de ClaimTrace
 
-Estado: Bloque 3 cerrado. Los elementos punteados están previstos y aún no se
-han construido. Las fechas de cada decisión constan en el CHANGELOG y en los ADR.
+Estado (5 dic 2026): Bloques 1 a 3 cerrados; Bloque 4 (RAG) en curso, con la
+recuperación implementada y medida. Los elementos punteados están previstos y
+aún no se han construido. Las fechas de cada decisión constan en el CHANGELOG
+y en los ADR.
 
 ## Servicios
 
@@ -12,17 +14,19 @@ flowchart LR
     api["api<br/>FastAPI · puerto 8000"]
     db[("db<br/>Postgres + pgvector<br/>puerto 5432")]
     evaluacion["evaluation/<br/>caja negra por HTTP<br/>(desde el Bloque 4)"]
+    openai["OpenAI<br/>embeddings (externo)"]
 
     usuario -.-> n8n
     n8n -.-> api
     api --> db
-    evaluacion -.-> api
+    api --> openai
+    evaluacion --> api
 ```
 
 | Servicio | Función | Puerto en tu máquina | Puerto interno |
 |---|---|---|---|
-| `db` | Postgres 16 con pgvector: vectores de políticas y registro de auditoría | 5433 (`POSTGRES_HOST_PORT`) | 5432 |
-| `api` | Agente, RAG y LangGraph (Python). Por ahora solo `/health` | 8000 (`API_PORT`) | 8000 |
+| `db` | Postgres 16 con pgvector: cláusulas indexadas, bitácora de indexaciones y registro de migraciones. El registro de auditoría llega en el Bloque 7 | 5433 (`POSTGRES_HOST_PORT`) | 5432 |
+| `api` | Agente, RAG y LangGraph (Python). Por ahora expone `/health` y `/retrieve` | 8000 (`API_PORT`) | 8000 |
 | `n8n` | Capa de entrada (Bloque 8, pendiente) | 5678 (`N8N_PORT`) | 5678 |
 
 Los puertos se publican solo en `127.0.0.1`. Dentro de la red de Docker, `api`
@@ -38,7 +42,7 @@ llega a la base por el nombre del servicio (`db`) y el puerto interno (5432).
 
 ## Reglas de arquitectura
 
-Fijadas entre el 9 y el 24 oct 2026 (el detalle de cada una está en el ADR o en el CHANGELOG).
+Fijadas entre el 9 oct y el 4 nov 2026 (el detalle de cada una está en el ADR o en el CHANGELOG).
 
 - **n8n y LangGraph.** Toda decisión y escalado viven en LangGraph y se registran
   en la auditoría. n8n solo transporta: entrada (recibir la reclamación y llamar a
@@ -77,14 +81,14 @@ Fijadas entre el 9 y el 24 oct 2026 (el detalle de cada una está en el ADR o en
   `data/` (datos de prueba).
 - **Capas de la API.** El código de la API vive en `services/api/app/`. El
   núcleo genérico (`core/`) nunca importa de la capa de seguros (`seguros/`); la
-  de seguros sí puede importar del núcleo. Las carpetas se crean cuando reciben
-  su primer archivo.
+  de seguros sí puede importar del núcleo. La capa HTTP (`api/`) importa de las
+  dos. Las carpetas se crean cuando reciben su primer archivo.
 - **Datos de prueba y contenedor.** `data/` se monta en la API en solo lectura
   (`./data:/data:ro`, con `DATA_DIR=/data`) y la indexación se ejecuta dentro
   del contenedor, con el código en `services/api/app/`. La evaluación
   (`evaluation/`) y el generador (`scripts/generar_datos.py`) se ejecutan en el
-  equipo, sin cambios. Decidido el 12 oct 2026; el montaje se añade al compose
-  en el Bloque 4.
+  equipo, sin cambios. Decidido el 12 oct 2026; el montaje ya consta en el
+  compose.
 - **Pruebas.** Las pruebas del código viven en `services/api/tests/`. Las
   medidas de calidad (`evaluation/`) no importan nada de `app/`: solo hablan
   con la API por HTTP.
@@ -94,7 +98,10 @@ Fijadas entre el 9 y el 24 oct 2026 (el detalle de cada una está en el ADR o en
   `scripts/` y las herramientas de `evaluation/` llevan nombre en español
   (`generar_datos.py`, `particionar.py`), igual que sus archivos de datos
   (`particion.json`). Aclarado el 4 nov 2026. Los documentos y los
-  comentarios están en español; los mensajes de commit, en inglés.
+  comentarios están en español; los mensajes de commit, en inglés. Convención del
+  21 nov: los identificadores nuevos del núcleo van en inglés; el núcleo anterior
+  (`ErrorEmbeddings`, `ErrorMigracion`...) se renombrará antes de cerrar el
+  Bloque 4.
 - **Una sola versión de Python (ADR-004).** La de referencia es la del
   `Dockerfile` (hoy 3.13). El `.venv` local usa la misma versión menor; el
   parche puede diferir. Si cambia una, cambia la otra en el mismo commit.
@@ -295,4 +302,8 @@ Lista de lo propio de seguros que se cuele en una pieza del núcleo genérico
 (ADR-003). Cada entrada: qué es, dónde está y qué habría que hacer. Será la lista
 de trabajo de la Fase 5 del Roadmap.
 
-Sin entradas: todavía no hay esquema ni código del núcleo.
+Estado a 5 dic 2026: el núcleo ya existe (`app/core/`). Entradas:
+
+| Qué | Dónde | Qué habría que hacer |
+|---|---|---|
+| El adaptador pgvector consulta una tabla con nombre del dominio (`clausulas`) | `app/core/pgvector_retriever.py` (consulta de modelos y consulta de búsqueda) | Pasar el nombre de la tabla como parámetro del adaptador, o darle un nombre genérico con una migración |
