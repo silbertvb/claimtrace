@@ -2,6 +2,44 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-05 · Bloque 4: recuperación medida y decisiones de la medida
+
+### Añadido
+- Resultados oficiales de la medida en `evaluation/resultados/`: desarrollo, regresión y evaluación, con k = 6 (`b5cb514`, `20ea954`, `e7536c8`).
+- `docs/evaluation.md` y README: método, resultados y límites de la recuperación (`4bae1de`).
+
+### Cambiado
+- `/retrieve`: `k` por defecto pasa de 5 a 6 y se documentan los límites de la recuperación (máximo 10, consulta de hasta 2.000 caracteres) (`5174707`).
+- `docs/architecture.md` y `docs/roadmap.md`: estado actual del Bloque 4 (RAG), con OpenAI en el diagrama, `/retrieve` en la tabla de servicios, la primera entrada de «Deuda de dominio» y la condición de cierre del Bloque 5 (agente de triage) (`0b98f39`).
+- ADR-004, D2: nota «Concretado el 5 dic» con k, límite de la consulta, conexiones sin pool, reintentos, umbral no implementado y evaluación de una sola ejecución; punteros desde D5 y D8 (`1f8f594`).
+
+### Verificado
+- Recall medio con k = 6: 0,75 en desarrollo (14 casos medibles), 0,92 en regresión (3 de 4; falla `CLM-0016`) y 0,64 en evaluación (6 casos medibles). Sin violaciones del filtro por ramo.
+- Son cifras indicativas, no estadísticas: las etiquetas las fija una sola persona.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D2 y D8.
+- No se implementa umbral de abstención: la relevancia ordena bien dentro de una consulta, pero no separa un caso sin cláusula de los buenos. La estrategia queda como condición de cierre del Bloque 5.
+
+## 2026-12-04 · Bloque 4: herramienta de medida de la recuperación (cliente, grupos y barrido)
+
+### Añadido
+- `evaluation/medir_recuperacion.py`: cliente HTTP de `/retrieve` (`a283e07`); ejecución por grupo (desarrollo, evaluación y regresión) con salida en JSON (`04725a1`); modo `--barrido`, que calcula el recall para cada k a partir de una sola petición con k = 10 (`fda26da`).
+
+### Cambiado
+- `OpenAIEmbeddings`: los reintentos suben de 2 a 4 tras un fallo intermitente de DNS al llegar a OpenAI, que daba `503` en `/retrieve` (`52f4c5b`). En observación: no se ha repetido.
+
+### Decisiones
+- Ver [ADR-004](docs/decisions/004-rag-retrieval.md), D5.
+
+## 2026-12-03 · Bloque 4: preparación de la medida de la recuperación
+
+### Añadido
+- `evaluation/medir_recuperacion.py`: carga y validación de los datos de la medida (`16cd158`) y funciones puras de recall (`4d810bc`).
+
+### Cambiado
+- Avisos de estilo corregidos en `evaluation/particionar.py` (`ff86ffb`).
+
 ## 2026-11-25 · Bloque 4: decisiones del Paso 15 en el ADR-004
 
 ### Cambiado
