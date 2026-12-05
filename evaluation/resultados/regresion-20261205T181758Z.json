@@ -1,0 +1,364 @@
+{
+  "ejecucion": {
+    "grupo": "regresion",
+    "k": 6,
+    "k_pedido": 10,
+    "prueba": false,
+    "fecha_utc": "2026-12-05T18:17:58Z",
+    "url": "http://127.0.0.1:8000/retrieve",
+    "latencia_primera_ms": 1511.1
+  },
+  "omitidos": [],
+  "resumen": {
+    "k": 6,
+    "consultados": 4,
+    "medibles": 4,
+    "recall_medio": 0.9167,
+    "todas_recuperadas": 3,
+    "casos_con_incumplimientos_filtro": 0,
+    "fallos_regresion": [
+      "CLM-0016"
+    ],
+    "latencia_media_ms": 445.8,
+    "latencia_max_ms": 634.9
+  },
+  "casos": [
+    {
+      "claim_id": "CLM-0011",
+      "ramo": "hogar",
+      "estrato": "atencion_cliente",
+      "consulta": "Tengo una alarma conectada a central en mi casa y consta en mi póliza VRG-PLZ-0001, pero el recibo del 5 de septiembre (46,10 €) no lleva ningún descuento. ¿Por qué?",
+      "esperadas": [
+        "VRG-CG-HOG-6.1",
+        "VRG-POL-DEV-4.1"
+      ],
+      "latencia_ms": 1511.1,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.742935002860461,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.5249213108532375,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.5040952594977824,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.4724053717369724,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.2",
+          "relevancia": 0.45871916631949583,
+          "supera_umbral": null,
+          "hash_contenido": "221f4f47d7093c74dc7a5832e35c4727aeb71c65c607c2e729791abbe191afad",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.45169135936167737,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.44605654122255833,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.4445359013483401,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-1.1",
+          "relevancia": 0.4336004743706947,
+          "supera_umbral": null,
+          "hash_contenido": "f7486cc38663fd13e9d5015ee6feec0643d5da69efd5934f7ba83766d9fc0ccf",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.43182364727376044,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0012",
+      "ramo": "hogar",
+      "estrato": "atencion_cliente",
+      "consulta": "Contraté la alarma conectada hace unos meses y me dijeron que tendría descuento. Mi recibo de agosto, póliza VRG-PLZ-0005, sigue siendo de 51,30 € completos. Quiero que me lo corrijan.",
+      "esperadas": [
+        "VRG-CG-HOG-6.1",
+        "VRG-POL-DEV-4.1"
+      ],
+      "latencia_ms": 634.9,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.6647243325371595,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.5246653938761144,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.5229403299018676,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.490338924870515,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.47813854973462955,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.47365129278151064,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.4691594324959969,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-REC-1.2",
+          "relevancia": 0.4624173259685309,
+          "supera_umbral": null,
+          "hash_contenido": "665844044ffea8c70dcb027fd22beb48b667b65453bcc7a4af94121ac3a4f0ee",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.2",
+          "relevancia": 0.4533426925880819,
+          "supera_umbral": null,
+          "hash_contenido": "221f4f47d7093c74dc7a5832e35c4727aeb71c65c607c2e729791abbe191afad",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.4522831481356555,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0013",
+      "ramo": "hogar",
+      "estrato": "atencion_cliente",
+      "consulta": "Un vecino me ha dicho que tiene descuento en el recibo por la alarma. Yo no tengo alarma, pero no entiendo por qué a mí no me lo aplican también. Mi recibo de septiembre es de 48,20 € (póliza VRG-PLZ-0004).",
+      "esperadas": [
+        "VRG-CG-HOG-6.1",
+        "VRG-POL-DEV-4.1"
+      ],
+      "latencia_ms": 312.0,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.7135793603587481,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.5122372884153958,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.2",
+          "relevancia": 0.47249804776282534,
+          "supera_umbral": null,
+          "hash_contenido": "221f4f47d7093c74dc7a5832e35c4727aeb71c65c607c2e729791abbe191afad",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.4724424109203118,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.4587088276745108,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.4461109308673401,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.43289125578415555,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-FRA-1.1",
+          "relevancia": 0.4211444265336539,
+          "supera_umbral": null,
+          "hash_contenido": "f7486cc38663fd13e9d5015ee6feec0643d5da69efd5934f7ba83766d9fc0ccf",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.3989485964619208,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.3853446014777683,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0016",
+      "ramo": "hogar",
+      "estrato": "reclamaciones_formales",
+      "consulta": "Es la segunda vez que escribo. Hace un mes me dijisteis que el descuento por alarma de mi póliza VRG-PLZ-0007 se aplicaría, y el recibo del 5 de septiembre (49 €) sigue sin llevarlo. No estoy conforme con vuestra respuesta y quiero presentar una reclamación formal.",
+      "esperadas": [
+        "VRG-POL-DEV-4.2",
+        "VRG-CG-HOG-6.1",
+        "VRG-POL-REC-1.1"
+      ],
+      "latencia_ms": 390.4,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.6235693392681253,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.5912900188227905,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-REC-1.2",
+          "relevancia": 0.5805879443753081,
+          "supera_umbral": null,
+          "hash_contenido": "665844044ffea8c70dcb027fd22beb48b667b65453bcc7a4af94121ac3a4f0ee",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.5458648385952983,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.5182964398075776,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-REC-1.1",
+          "relevancia": 0.5164645986244799,
+          "supera_umbral": null,
+          "hash_contenido": "c3489fb1be9a34a57bfc89769efece9ac3adba05e5e0431ea7c235f44d543411",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.5092000669859436,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.2",
+          "relevancia": 0.5086665035881498,
+          "supera_umbral": null,
+          "hash_contenido": "ebd26874689bd2d9a5aba64076a775502f0fd95d76f9e8495cb76bd6c1326bfe",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.5024117593025131,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.5016049868907148,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        }
+      ]
+    }
+  ]
+}
