@@ -30,7 +30,7 @@ Decisiones de diseño: [docs/decisions/](docs/decisions/). Arquitectura: [docs/a
 El MVP decide a qué equipo va cada **reclamación de cliente** (cobro indebido, disputa de recibo o cancelación de póliza) o se abstiene cuando faltan datos. No tramita siniestros ni decide si una póliza cubre un daño. La decisión de cobertura y la ingesta de PDF están previstas como ampliación tras la Fase 3 del Roadmap. Definiciones de los términos en el [glosario](docs/architecture.md#glosario).
 
 ## Evaluación
-Pendiente: las métricas (recuperación de cláusulas, enrutado y abstención) frente al conjunto de 33 casos etiquetados se publican aquí a partir del Bloque 4. Son indicativas, no estadísticas: las etiquetas las fija una sola persona.
+Estado (5 dic 2026): medida la **recuperación de cláusulas** (Bloque 4, RAG); el enrutado y la abstención siguen pendientes. Con k = 6, el recall medio es 0,75 en desarrollo (14 casos medibles) y 0,64 en evaluación (6 casos medibles). La relevancia de la búsqueda ordena bien las cláusulas, pero no basta para decidir cuándo abstenerse: resolverlo es condición de cierre del Bloque 5 (agente de triage). Método, resultados y límites en [docs/evaluation.md](docs/evaluation.md). Son indicativas, no estadísticas: las etiquetas las fija una sola persona.
 
 ## Licencia
 
