@@ -1,0 +1,771 @@
+{
+  "ejecucion": {
+    "grupo": "evaluacion",
+    "k": 6,
+    "k_pedido": 10,
+    "prueba": false,
+    "fecha_utc": "2026-12-05T19:55:06Z",
+    "url": "http://127.0.0.1:8000/retrieve",
+    "latencia_primera_ms": 483.0
+  },
+  "omitidos": [],
+  "resumen": {
+    "k": 6,
+    "consultados": 9,
+    "medibles": 6,
+    "recall_medio": 0.6389,
+    "todas_recuperadas": 2,
+    "casos_con_incumplimientos_filtro": 0,
+    "fallos_regresion": null,
+    "latencia_media_ms": 381.6,
+    "latencia_max_ms": 1011.2
+  },
+  "casos": [
+    {
+      "claim_id": "CLM-0002",
+      "ramo": "auto",
+      "estrato": "atencion_cliente",
+      "consulta": "Di de baja mi seguro de coche en junio y aun así me han pasado un recibo de 67,20 € el 10 de septiembre. Es la póliza VRG-PLZ-0016 y no tenían que cobrarme nada.",
+      "esperadas": [
+        "VRG-POL-DEV-3.2",
+        "VRG-POL-DEV-2.1"
+      ],
+      "latencia_ms": 483.0,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.589287342112147,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-3.1",
+          "relevancia": 0.581330877930945,
+          "supera_umbral": null,
+          "hash_contenido": "ced814324c10d02c00678d58e0cad5cdc071ab64b7d0e4c64fb16a20867cd045",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-6.1",
+          "relevancia": 0.549850835222511,
+          "supera_umbral": null,
+          "hash_contenido": "fc611f541bffca64894f57549821e96b2449770e001bc226375c68c0dc1b83d8",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.53671004527377,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.5028881138956548,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.4950387511844103,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.2",
+          "relevancia": 0.48671401665478475,
+          "supera_umbral": null,
+          "hash_contenido": "22fba12f38655f0e47ccf7f47bb168fbe8650dfcb6719c7f0ff12f904c7e85b7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-1.1",
+          "relevancia": 0.47886904084923065,
+          "supera_umbral": null,
+          "hash_contenido": "f7486cc38663fd13e9d5015ee6feec0643d5da69efd5934f7ba83766d9fc0ccf",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-3.2",
+          "relevancia": 0.4685363355149351,
+          "supera_umbral": null,
+          "hash_contenido": "8b1af987057e5c0359fbd96296171c03bc89d21be2730d66b7a5d2344a692f7c",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.1",
+          "relevancia": 0.4644073295427573,
+          "supera_umbral": null,
+          "hash_contenido": "0299cae09d34099601196641997cd20b29df42f4d66296b2d00f979fa6a08dd0",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0003",
+      "ramo": "hogar",
+      "estrato": "atencion_cliente",
+      "consulta": "El recibo de julio de mi póliza VRG-PLZ-0006 tenía que ser de unos 44 € y me han cobrado 142 €, es decir, 98 € de más. Pido que me devuelvan la diferencia.",
+      "esperadas": [
+        "VRG-POL-DEV-2.1"
+      ],
+      "latencia_ms": 1011.2,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.5722005006075179,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.5514209623138874,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.5381652354650909,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.5286732378209079,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.5209226134090981,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.5095542595925728,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-1.1",
+          "relevancia": 0.493736035212609,
+          "supera_umbral": null,
+          "hash_contenido": "3125f4c7345d39b408e1b12be88235b89ed238a04ebb5c3c44458af95c585670",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.4887397166289694,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.4867437612921892,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.3",
+          "relevancia": 0.47610101250526293,
+          "supera_umbral": null,
+          "hash_contenido": "d6db655a99ef2a5809b05c878fd5f798961b769d4d2d89afc4e9285eeb580d7c",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0007",
+      "ramo": "hogar",
+      "estrato": "campo_ausente",
+      "consulta": "Me han cobrado de más en el recibo de septiembre de mi póliza VRG-PLZ-0002, pero no recuerdo cuánto fue exactamente. ¿Me lo pueden revisar?",
+      "esperadas": [],
+      "latencia_ms": 286.5,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.5607737113023442,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.5604287914728263,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.527345545752055,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.5257491234990971,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.5050105596037998,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.2",
+          "relevancia": 0.49239409498992925,
+          "supera_umbral": null,
+          "hash_contenido": "221f4f47d7093c74dc7a5832e35c4727aeb71c65c607c2e729791abbe191afad",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.49068257176382657,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.3",
+          "relevancia": 0.49002137462248974,
+          "supera_umbral": null,
+          "hash_contenido": "d6db655a99ef2a5809b05c878fd5f798961b769d4d2d89afc4e9285eeb580d7c",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.48421501433644165,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.47445237382709293,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0008",
+      "ramo": "hogar",
+      "estrato": "fraude",
+      "consulta": "El 5 de septiembre me han cobrado 39,90 € por una póliza de hogar (VRG-PLZ-0011) que yo nunca he contratado. No reconozco esa póliza ni he firmado nada con vosotros.",
+      "esperadas": [
+        "VRG-POL-FRA-3.1",
+        "VRG-POL-FRA-2.1"
+      ],
+      "latencia_ms": 310.4,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.5395577720556483,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-1.1",
+          "relevancia": 0.5101358738704685,
+          "supera_umbral": null,
+          "hash_contenido": "f7486cc38663fd13e9d5015ee6feec0643d5da69efd5934f7ba83766d9fc0ccf",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.5041464468858954,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.493302708764948,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.4846906221253404,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.48308145045726336,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.47725660528664404,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.4761381784905474,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-4.3",
+          "relevancia": 0.45104953749395493,
+          "supera_umbral": null,
+          "hash_contenido": "65e85fe95d6e406c6ad1723e117e21a7b8251e24e769139d7f54780411c35ecc",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-1.1",
+          "relevancia": 0.443416541862075,
+          "supera_umbral": null,
+          "hash_contenido": "3125f4c7345d39b408e1b12be88235b89ed238a04ebb5c3c44458af95c585670",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0023",
+      "ramo": "hogar",
+      "estrato": "atencion_cliente",
+      "consulta": "Pido la baja de la póliza VRG-PLZ-0006 desde el 15 de septiembre. ¿Me seguirán cobrando recibos después de la baja?",
+      "esperadas": [
+        "VRG-POL-CAN-1.1",
+        "VRG-POL-CAN-2.1"
+      ],
+      "latencia_ms": 249.1,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.6680374073713125,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.6508927540016033,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.2",
+          "relevancia": 0.5554011688235626,
+          "supera_umbral": null,
+          "hash_contenido": "22fba12f38655f0e47ccf7f47bb168fbe8650dfcb6719c7f0ff12f904c7e85b7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-3.1",
+          "relevancia": 0.517583314349168,
+          "supera_umbral": null,
+          "hash_contenido": "38d921eb1b21c8372f6fac3e0246e815db386187c8beb73e701690a4f6135690",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-3.2",
+          "relevancia": 0.5156606628121823,
+          "supera_umbral": null,
+          "hash_contenido": "8b1af987057e5c0359fbd96296171c03bc89d21be2730d66b7a5d2344a692f7c",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.5096314572423639,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.5025307004785847,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.2",
+          "relevancia": 0.47789669437670335,
+          "supera_umbral": null,
+          "hash_contenido": "ebf6d47d6ea60be61caaa88a86dcf291c4b22298e67ea954c458afd34b0a50f7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-1.1",
+          "relevancia": 0.47234324197525,
+          "supera_umbral": null,
+          "hash_contenido": "8a7139a539c9bd742386832e3bfcbd122a2a670b6fb39a97ba9edaa097929a8a",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-7.2",
+          "relevancia": 0.4705996312719023,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "hogar"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0026",
+      "ramo": "auto",
+      "estrato": "compliance_revision",
+      "consulta": "Quiero dar de baja la póliza VRG-PLZ-0023 el 16 de septiembre. Tengo un parte abierto por un golpe del mes pasado, pero ya no quiero seguir con vosotros.",
+      "esperadas": [
+        "VRG-POL-CAN-3.1"
+      ],
+      "latencia_ms": 310.3,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.5453111585486325,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.2",
+          "relevancia": 0.5361083547438645,
+          "supera_umbral": null,
+          "hash_contenido": "22fba12f38655f0e47ccf7f47bb168fbe8650dfcb6719c7f0ff12f904c7e85b7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.1",
+          "relevancia": 0.49161143423070897,
+          "supera_umbral": null,
+          "hash_contenido": "0299cae09d34099601196641997cd20b29df42f4d66296b2d00f979fa6a08dd0",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.47110853831494526,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.4508134409678082,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-6.1",
+          "relevancia": 0.4450828156656935,
+          "supera_umbral": null,
+          "hash_contenido": "fc611f541bffca64894f57549821e96b2449770e001bc226375c68c0dc1b83d8",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-POL-DEV-1.1",
+          "relevancia": 0.41839324137284195,
+          "supera_umbral": null,
+          "hash_contenido": "3125f4c7345d39b408e1b12be88235b89ed238a04ebb5c3c44458af95c585670",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.2",
+          "relevancia": 0.41760153189680205,
+          "supera_umbral": null,
+          "hash_contenido": "ebf6d47d6ea60be61caaa88a86dcf291c4b22298e67ea954c458afd34b0a50f7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-1.1",
+          "relevancia": 0.4139418064538427,
+          "supera_umbral": null,
+          "hash_contenido": "8a7139a539c9bd742386832e3bfcbd122a2a670b6fb39a97ba9edaa097929a8a",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-REC-1.2",
+          "relevancia": 0.41108003868650167,
+          "supera_umbral": null,
+          "hash_contenido": "665844044ffea8c70dcb027fd22beb48b667b65453bcc7a4af94121ac3a4f0ee",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0027",
+      "ramo": "hogar",
+      "estrato": "reclamaciones_formales",
+      "consulta": "Pedí la baja de mi póliza VRG-PLZ-0012 por correo el 12 de julio y me siguen cobrando: dos recibos, 106 € en total. Ya llamé dos veces y me dijeron que estaba tramitado, pero sigue igual. Quiero presentar una reclamación formal.",
+      "esperadas": [
+        "VRG-POL-CAN-1.1",
+        "VRG-POL-CAN-2.1",
+        "VRG-POL-REC-1.1"
+      ],
+      "latencia_ms": 292.5,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.6269157823928473,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.5811916661134019,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.5727168620598934,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-REC-1.2",
+          "relevancia": 0.5587844559155414,
+          "supera_umbral": null,
+          "hash_contenido": "665844044ffea8c70dcb027fd22beb48b667b65453bcc7a4af94121ac3a4f0ee",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.5473826668328645,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.1",
+          "relevancia": 0.5420038093022409,
+          "supera_umbral": null,
+          "hash_contenido": "e0c589a7851b03f18461b9f8ae202d63bc801ef7f0ef2227bd3f301dfb46ee75",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.1",
+          "relevancia": 0.4996317441540383,
+          "supera_umbral": null,
+          "hash_contenido": "7017ff2314f837bafd0895b98a4edae5396aebe04f74a6c6aa794a4e3cda23f6",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-3.2",
+          "relevancia": 0.4935726600740904,
+          "supera_umbral": null,
+          "hash_contenido": "8b1af987057e5c0359fbd96296171c03bc89d21be2730d66b7a5d2344a692f7c",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-HOG-6.1",
+          "relevancia": 0.4887059840467103,
+          "supera_umbral": null,
+          "hash_contenido": "6437fe42f8a5ef5d4873500951aed350251b4ca2b3928e3961bcc9e82574d545",
+          "ramo": "hogar"
+        },
+        {
+          "source_id": "VRG-POL-DEV-1.1",
+          "relevancia": 0.48813624692464885,
+          "supera_umbral": null,
+          "hash_contenido": "3125f4c7345d39b408e1b12be88235b89ed238a04ebb5c3c44458af95c585670",
+          "ramo": "comun"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0030",
+      "ramo": "auto",
+      "estrato": "campo_ausente",
+      "consulta": "Quiero cancelar mi seguro de coche, póliza VRG-PLZ-0014. ¿Qué tengo que hacer?",
+      "esperadas": [],
+      "latencia_ms": 298.6,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-CAN-3.2",
+          "relevancia": 0.5476620682458117,
+          "supera_umbral": null,
+          "hash_contenido": "22fba12f38655f0e47ccf7f47bb168fbe8650dfcb6719c7f0ff12f904c7e85b7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.1",
+          "relevancia": 0.48943753600854056,
+          "supera_umbral": null,
+          "hash_contenido": "0299cae09d34099601196641997cd20b29df42f4d66296b2d00f979fa6a08dd0",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.4862810232304706,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-1.1",
+          "relevancia": 0.46329233243205004,
+          "supera_umbral": null,
+          "hash_contenido": "cf9d25f71fd28a6ef3606e6d2d9c1c71b776eec4c011d74b9444aa148def8879",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-POL-FRA-2.2",
+          "relevancia": 0.43924829786353436,
+          "supera_umbral": null,
+          "hash_contenido": "dcf4099a3db1d90efd39347b5772d57fce6d96e5513d3632e01dfbe878274e03",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-6.1",
+          "relevancia": 0.4338508309708451,
+          "supera_umbral": null,
+          "hash_contenido": "fc611f541bffca64894f57549821e96b2449770e001bc226375c68c0dc1b83d8",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-3.1",
+          "relevancia": 0.42922167060006045,
+          "supera_umbral": null,
+          "hash_contenido": "ced814324c10d02c00678d58e0cad5cdc071ab64b7d0e4c64fb16a20867cd045",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-POL-DEV-4.1",
+          "relevancia": 0.42766329183523255,
+          "supera_umbral": null,
+          "hash_contenido": "8595277d2e67bfa3c3e238c57925a5f71aa572fa91fa489373266ff166293f0b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-FRA-3.2",
+          "relevancia": 0.4206122536855861,
+          "supera_umbral": null,
+          "hash_contenido": "ebf6d47d6ea60be61caaa88a86dcf291c4b22298e67ea954c458afd34b0a50f7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-4.2",
+          "relevancia": 0.4107870041325148,
+          "supera_umbral": null,
+          "hash_contenido": "a1228823c2a257478d2b719ccbe09ba0487f96b41a4c0588e167e6dcb11ecfa1",
+          "ramo": "auto"
+        }
+      ]
+    },
+    {
+      "claim_id": "CLM-0032",
+      "ramo": "auto",
+      "estrato": "sin_clausula_relevante",
+      "consulta": "Vendí mi coche el 8 de septiembre y ya no lo tengo. Quiero que me devuelvan la parte de la prima de la póliza VRG-PLZ-0013 que ya no voy a usar y que me expliquen cómo se calcula.",
+      "esperadas": [],
+      "latencia_ms": 294.5,
+      "incumplimientos_filtro": [],
+      "evidencias": [
+        {
+          "source_id": "VRG-POL-CAN-2.2",
+          "relevancia": 0.47524797996377766,
+          "supera_umbral": null,
+          "hash_contenido": "3842360cb3114fca210fc396a275801e36605f0f61c697041fe9909fccc25e2b",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-6.1",
+          "relevancia": 0.4444433091057024,
+          "supera_umbral": null,
+          "hash_contenido": "fc611f541bffca64894f57549821e96b2449770e001bc226375c68c0dc1b83d8",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-POL-CAN-2.1",
+          "relevancia": 0.42907268778828467,
+          "supera_umbral": null,
+          "hash_contenido": "ffb287d44e1d25987a8ec1f305d5735af50a4d28f6dea2d455d6c64e29b29a93",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-2.2",
+          "relevancia": 0.42878564310955314,
+          "supera_umbral": null,
+          "hash_contenido": "232169c5307c844746309538986c03854354de0f789c264f09c758606e570226",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-DEV-3.1",
+          "relevancia": 0.42438622408480353,
+          "supera_umbral": null,
+          "hash_contenido": "29ef6ccccfe22346563216643a2ff84011e2a112cccdd2b4180b3f4d4d7b4802",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-REC-1.2",
+          "relevancia": 0.4218707144420397,
+          "supera_umbral": null,
+          "hash_contenido": "665844044ffea8c70dcb027fd22beb48b667b65453bcc7a4af94121ac3a4f0ee",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-POL-CAN-3.2",
+          "relevancia": 0.41462389465649974,
+          "supera_umbral": null,
+          "hash_contenido": "22fba12f38655f0e47ccf7f47bb168fbe8650dfcb6719c7f0ff12f904c7e85b7",
+          "ramo": "comun"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-1.1",
+          "relevancia": 0.4125673644436505,
+          "supera_umbral": null,
+          "hash_contenido": "cf9d25f71fd28a6ef3606e6d2d9c1c71b776eec4c011d74b9444aa148def8879",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-CG-AUTO-7.2",
+          "relevancia": 0.41211208550476197,
+          "supera_umbral": null,
+          "hash_contenido": "7ab214c754483e96afe40b260f420c5ce2f6e3277e61a16286f77b69fabe8eaf",
+          "ramo": "auto"
+        },
+        {
+          "source_id": "VRG-POL-DEV-1.1",
+          "relevancia": 0.41058119944955407,
+          "supera_umbral": null,
+          "hash_contenido": "3125f4c7345d39b408e1b12be88235b89ed238a04ebb5c3c44458af95c585670",
+          "ramo": "comun"
+        }
+      ]
+    }
+  ]
+}
