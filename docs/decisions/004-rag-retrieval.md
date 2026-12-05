@@ -67,6 +67,26 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
 - **Versión de pgvector:** 0.8.6, comprobada el 28 oct con `\dx vector` (la
   imagen `pgvector/pgvector:pg16` es una etiqueta flotante, así que la versión
   puede cambiar al reconstruirla).
+  - **Concretado el 5 dic (medida):** el método y los resultados están en
+    `docs/evaluation.md`; aquí solo lo que cierra decisiones anteriores.
+    - **k:** 6 por defecto (antes 5), el menor con el que el recall medio de
+      desarrollo llega a su máximo (0,75) y no mejora hasta 10. `MAX_K` se
+      queda en 10: es el tope de seguridad y lo que necesita la medida.
+    - **Límite de la consulta:** se mantiene en 2.000 caracteres (unas 7 veces
+      la consulta más larga de los casos, 265).
+    - **Conexiones:** no se crea un pool. Abrir la conexión cuesta unos 20 ms
+      frente a 370-570 ms por petición.
+    - **Reintentos del proveedor:** de 2 a 4 (`52f4c5b`) tras un fallo
+      intermitente de DNS al llegar a OpenAI, que daba 503 en `/retrieve`.
+      En observación: no se ha repetido.
+    - **Umbral de abstención:** no se implementa. La relevancia ordena bien
+      dentro de una consulta, pero no separa un caso sin cláusula de los
+      buenos: `CLM-0031` (0,5567) supera a 6 de 14 casos buenos de
+      desarrollo y `CLM-0032` (0,4752) queda por debajo de todos. Las marcas
+      `umbral_aplicado`, `abstencion` y `supera_umbral` siguen en `null`. La
+      estrategia de abstención se decide en el Bloque 5.
+    - **Evaluación:** se ejecutó una sola vez (k = 6) y la herramienta
+      bloquea repetirla.
 
 ### D3. Esquema y migraciones
 - **Decisión:** migraciones SQL numeradas (`NNN-descripcion.sql`) en una
@@ -477,6 +497,7 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
   - **Valores provisionales:** 5 por defecto, 10 como máximo y 2.000 caracteres
     se fijaron sin medir; el máximo de `k` coincide con el rango de prueba de
     D2. Se revisan en el Paso 16.
+    - Resuelto el 5 dic: ver D2, «Concretado el 5 dic».
   - **Recuperador perezoso:** se crea al primer uso (`lru_cache`), no al
     importar el módulo, para que importarlo no exija clave ni base. Un fallo no
     queda cacheado: la petición siguiente vuelve a intentarlo. El endpoint es
@@ -578,6 +599,8 @@ obligatoria, no una preferencia de orden: `HOG-7.1`/`AUTO-7.1` y
   positivos, pero no calibrarlo con rigor estadístico. Los demás casos sin
   cláusulas esperadas se abstienen por otra razón y no sirven de ejemplos
   negativos. Los datos y la partición no se tocan.
+- **Nota del 5 dic:** el umbral no se implementa; ver D2,
+  «Concretado el 5 dic».
 
 ## Aclaraciones a decisiones anteriores
 - **ADR-003, «no se crea ninguna abstracción sin segundo caso»:** se entiende
