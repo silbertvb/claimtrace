@@ -43,8 +43,10 @@ class PgvectorRetriever(EvidenceRetriever):
     """Recupera evidencias de la tabla `clausulas` con pgvector.
 
     `connect` abre una conexion nueva por llamada y se cierra al terminar.
-    Por defecto es `_conectar`; en el Paso 16 se cambiara por un pool sin
-    tocar esta clase.
+    Por defecto es `_conectar`. Medido en el contenedor, abrir y cerrar la
+    conexion cuesta unos 20 ms, frente a los 370-570 ms de una peticion
+    completa, asi que no se usa un pool. Si hiciera falta, se pasaria
+    `pool.connection` en `connect` sin tocar esta clase.
     """
 
     def __init__(

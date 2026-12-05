@@ -23,9 +23,14 @@ from app.seguros.filtros import filtro_por_ramo
 
 log = logging.getLogger(__name__)
 
+# Una consulta mayor que MAX_QUERY_LENGTH se rechaza con 422 y no se recorta.
+# 2000 caracteres es unas 7 veces la consulta mas larga de los casos de
+# prueba (265), que son ficticios y cortos.
 MAX_QUERY_LENGTH = 2000
-# Provisionales: se fijan al medir la recuperacion (Paso 16).
-DEFAULT_K = 5
+# Con k = 6 el recall medio de desarrollo llega a su maximo y no mejora
+# hasta 10. MAX_K es el tope de seguridad (cada peticion cuesta una llamada
+# de embeddings) y la herramienta de medida necesita pedir 10.
+DEFAULT_K = 6
 MAX_K = 10
 
 router = APIRouter()
@@ -66,7 +71,7 @@ class FilterApplied(BaseModel):
 class EvidenceItem(BaseModel):
     source_id: str
     relevancia: float
-    supera_umbral: bool | None = None  # null hasta el Paso 16
+    supera_umbral: bool | None = None  # null: aun no hay umbral
     hash_contenido: str
     metadatos: dict[str, str]
     titulo: str
@@ -80,8 +85,8 @@ class RetrieveResponse(BaseModel):
     filtro_aplicado: FilterApplied
     k: int
     evidencias: list[EvidenceItem]
-    umbral_aplicado: float | None = None  # null hasta el Paso 16
-    abstencion: bool | None = None  # null hasta el Paso 16
+    umbral_aplicado: float | None = None  # null: aun no hay umbral
+    abstencion: bool | None = None  # null: aun no hay umbral
 
 
 def _no_disponible(exc: Exception) -> HTTPException:
