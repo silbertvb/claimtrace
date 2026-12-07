@@ -2,6 +2,15 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-07 · Bloque 4: Paso 17, arranque
+
+### Cambiado
+- Copia de trabajo normalizada a LF en 40 archivos de texto, sin cambios de contenido: el repositorio ya guardaba LF.
+- `.vscode/settings.json` con `files.eol` en `\n`, para que los archivos nuevos nazcan en LF (`957a19e`).
+
+### Decisiones
+- Plan del Paso 17: pruebas con falsos, nombres en inglés, limpieza y herramientas de calidad. Se recogerá en ADR-004 al cerrar el paso.
+
 ## 2026-12-05 · Bloque 4: recuperación medida y decisiones de la medida
 
 ### Añadido
