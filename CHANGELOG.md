@@ -2,6 +2,21 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-08 · Bloque 4: Paso 17, pruebas de `services/api`
+
+### Añadido
+- `.env.*` y `!.env.example` en `.gitignore`: las variantes de `.env` quedan ignoradas y la plantilla `.env.example` sigue versionada (`0142cc5`).
+- `services/api/requirements-dev.txt` con `pytest`, `httpx`, `pyflakes` y `pycodestyle` fijados con `==`, y `tests/` y `requirements-dev.txt` excluidos de la imagen en `services/api/.dockerignore` (`1ba53f1`).
+- `pytest.ini` en la raíz: las pruebas se ejecutan con `python -m pytest` desde la raíz del repositorio (`1523792`).
+- 164 pruebas con falsos en `services/api/tests/`, sin base de datos ni red: filtro por ramo (`1523792`), contratos de `core/` (`aa59afa`), `clausulas.py` con el corpus real incluido (`c1e104f`), y `/retrieve` y `/health` con pruebas de seguridad: el 503 lleva solo el tipo de la excepción y el registro no incluye el texto de la consulta (`dd36659`).
+
+### Decisiones
+- Las pruebas se ejecutan en el `.venv` local, desde la raíz y con un único `pytest.ini`. Todo con falsos: la comprobación contra la base real y OpenAI sigue siendo manual hasta la integración continua del Bloque 10.
+- Nombres de las pruebas: archivo `test_<módulo>.py`; funciones en español para `seguros/` y en inglés para `core/` y `api/`.
+- El 422 de `/retrieve` devuelve en `input` el valor recibido; la prueba no lo fija y queda como límite conocido, con dueño en el Bloque 7.
+- La etiqueta «(Step N)» va solo en los mensajes de commit.
+- Pendiente del Paso 17: pruebas del indexador y de los adaptadores, pruebas de `evaluation/`, renombrados al inglés, limpieza y documentación de cierre.
+
 ## 2026-12-07 · Bloque 4: Paso 17, arranque
 
 ### Cambiado
