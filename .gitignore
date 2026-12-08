@@ -149,6 +149,9 @@ activemq-data/
 
 # Environments
 .env
+# .env variants; the .env.example template stays tracked
+.env.*
+!.env.example
 .envrc
 .venv
 env/
