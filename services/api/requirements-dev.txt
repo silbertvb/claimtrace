@@ -1,0 +1,8 @@
+# Dependencias de desarrollo: pruebas y comprobaciones de calidad.
+# Mismo criterio que requirements.txt (ADR-004, decision 7b): solo las
+# directas llevan version exacta.
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0
+pyflakes==4.1.0
+pycodestyle==2.15.0
