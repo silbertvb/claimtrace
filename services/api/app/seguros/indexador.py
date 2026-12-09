@@ -87,8 +87,8 @@ def hash_corpus(hashes: dict[str, str]) -> str:
 class Plan:
     """Lo que hay que hacer en una pasada, sin haber tocado nada todavia.
 
-    a_embeber: clausulas nuevas o con hash, modelo o dimensiones distintos,
-        en el orden del corpus.
+    a_embeber: clausulas nuevas o con hash, modelo o dimensiones o etiquetas
+        distintos, en el orden del corpus.
     huerfanas: source_id que estan en la base y ya no en el corpus,
         ordenados.
     """
@@ -100,7 +100,7 @@ class Plan:
 def planificar(
     clausulas: list[Clausula],
     hashes: dict[str, str],
-    actuales: dict[str, tuple[str, str, int]],
+    actuales: dict[str, tuple[str, str, int, dict[str, str]]],
     modelo: str,
     dimensiones: int,
 ) -> Plan:
@@ -110,15 +110,15 @@ def planificar(
         clausulas: el corpus, en el orden del archivo.
         hashes: {clause_id: hash_contenido} de ese corpus.
         actuales: lo que hay en la base, {source_id: (hash_contenido,
-            modelo, dimensiones)}.
+            modelo, dimensiones, etiquetas)}.
         modelo, dimensiones: los del proveedor de embeddings.
     """
     # actuales.get da None si la clausula no esta en la base, y None nunca
     # es igual a la tupla esperada: se embebe. Si esta, se embebe solo si
-    # cambia el hash, el modelo o las dimensiones.
+    # cambia el hash, el modelo, las dimensiones o las etiquetas.
     a_embeber = []
     for c in clausulas:
-        esperado = (hashes[c.clause_id], modelo, dimensiones)
+        esperado = (hashes[c.clause_id], modelo, dimensiones, etiquetas(c))
         if actuales.get(c.clause_id) != esperado:
             a_embeber.append(c)
     ids = {c.clause_id for c in clausulas}
@@ -148,9 +148,10 @@ def indexar(
     """
     hashes = {c.clause_id: hash_contenido(c) for c in clausulas}
     filas = conn.execute(
-        "SELECT source_id, hash_contenido, modelo, dimensiones FROM clausulas"
+        "SELECT source_id, hash_contenido, modelo, dimensiones, metadatos "
+        "FROM clausulas"
     ).fetchall()
-    actuales = {f[0]: (f[1], f[2], f[3]) for f in filas}
+    actuales = {f[0]: (f[1], f[2], f[3], f[4]) for f in filas}
     plan = planificar(
         clausulas, hashes, actuales, proveedor.modelo, proveedor.dimensiones
     )
