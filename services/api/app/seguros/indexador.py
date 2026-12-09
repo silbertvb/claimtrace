@@ -57,6 +57,15 @@ class ErrorIndexacion(Exception):
     """La pasada no se puede hacer; se detiene sin escribir nada."""
 
 
+def etiquetas(clausula: Clausula) -> dict[str, str]:
+    """Etiquetas de filtrado de la clausula, tal como van en metadatos.
+
+    Es la unica definicion: la usan el UPSERT y la comparacion con la base.
+    Si se anade una etiqueta, se anade aqui y en ningun otro sitio.
+    """
+    return {"ramo": clausula.ramo, "documento": clausula.documento}
+
+
 def hash_contenido(clausula: Clausula) -> str:
     """SHA-256 (64 caracteres hexadecimales) de texto_indexable en UTF-8."""
     datos = clausula.texto_indexable.encode("utf-8")
@@ -175,7 +184,7 @@ def indexar(
                 c.clause_id,
                 c.titulo,
                 c.texto,
-                json.dumps({"ramo": c.ramo, "documento": c.documento}),
+                json.dumps(etiquetas(c)),
                 hashes[c.clause_id],
                 vector_to_text(v),
                 proveedor.modelo,
