@@ -1,10 +1,15 @@
 """Tests de indexar() con una conexion y un proveedor falsos (sin red)."""
 import json
+import logging
 from contextlib import contextmanager
 
+import pytest
+
+from app.core.embeddings import ErrorEmbeddings
 from app.core.pgvector import vector_to_text
 from app.seguros.clausulas import Clausula
 from app.seguros.indexador import (
+    ErrorIndexacion,
     etiquetas,
     hash_contenido,
     hash_corpus,
@@ -119,10 +124,14 @@ def _huella_del_corpus(clausulas):
     })
 
 
-def _ejecutar(clausulas, filas=(), previa=None, eliminadas=0):
-    eventos = []
+def _ejecutar(clausulas, filas=(), previa=None, eliminadas=0,
+              permitir=False, proveedor=None, eventos=None):
+    if eventos is None:
+        eventos = []
     conn = FakeConexion(eventos, filas, previa, eliminadas)
-    indexar(clausulas, FakeProveedor(eventos), conn)
+    if proveedor is None:
+        proveedor = FakeProveedor(eventos)
+    indexar(clausulas, proveedor, conn, permitir)
     return eventos
 
 
@@ -192,3 +201,122 @@ def test_registry_counts_the_embedded_clauses():
     assert registro == (
         _huella_del_corpus([uno, dos]), 2, MODELO, DIMENSIONES, 1, 0,
     )
+
+
+class ProveedorQueFalla(FakeProveedor):
+    def embed(self, textos):
+        super().embed(textos)
+        raise ErrorEmbeddings("fallo de prueba")
+
+
+class ProveedorConOtroNumeroDeVectores(FakeProveedor):
+    def __init__(self, eventos, delta):
+        super().__init__(eventos)
+        self.delta = delta
+
+    def embed(self, textos):
+        vectores = super().embed(textos)
+        if self.delta < 0:
+            return vectores[:self.delta]
+        return vectores + [[9.0, 9.0, 9.0]] * self.delta
+
+
+class ConexionQueFallaAlBorrar(FakeConexion):
+    def execute(self, sql, params=None):
+        if " ".join(sql.split()).startswith("DELETE FROM clausulas"):
+            raise RuntimeError("fallo de prueba")
+        return super().execute(sql, params)
+
+
+def _huerfana(numero):
+    return (f"VRG-VIEJA-{numero}", "x", MODELO, DIMENSIONES, {})
+
+
+def test_orphans_without_permission_stop_before_anything_is_done():
+    uno = _clausula(1)
+    eventos = []
+    with pytest.raises(ErrorIndexacion) as info:
+        _ejecutar([uno], filas=[_fila(uno), _huerfana(1)], eventos=eventos)
+    assert "se borrarian 1 clausulas" in str(info.value)
+    assert "VRG-VIEJA-1" in str(info.value)
+    assert "--permitir-borrados" in str(info.value)
+    assert _nombres(eventos) == ["leer-clausulas"]
+
+
+def test_orphan_message_lists_only_the_first_five_sorted():
+    uno = _clausula(1)
+    huerfanas = [_huerfana(n) for n in (7, 6, 5, 4, 3, 2, 1)]
+    with pytest.raises(ErrorIndexacion) as info:
+        _ejecutar([uno], filas=[_fila(uno)] + huerfanas)
+    mensaje = str(info.value)
+    assert "se borrarian 7 clausulas" in mensaje
+    assert "VRG-VIEJA-1, VRG-VIEJA-2, VRG-VIEJA-3" in mensaje
+    assert "VRG-VIEJA-5" in mensaje
+    assert "VRG-VIEJA-6" not in mensaje
+
+
+def test_orphans_with_permission_are_deleted_and_counted():
+    uno = _clausula(1)
+    eventos = _ejecutar([uno], filas=[_fila(uno), _huerfana(1)],
+                        eliminadas=1, permitir=True)
+    registro = [e for e in eventos if e[0] == "registro"][0][1]
+    assert registro == (_huella_del_corpus([uno]), 1, MODELO, DIMENSIONES,
+                        0, 1)
+
+
+def test_embedding_failure_writes_nothing():
+    uno = _clausula(1)
+    eventos = []
+    with pytest.raises(ErrorEmbeddings):
+        _ejecutar([uno], eventos=eventos,
+                  proveedor=ProveedorQueFalla(eventos))
+    assert _nombres(eventos) == ["leer-clausulas", "leer-previa", "embed"]
+
+
+@pytest.mark.parametrize("delta", [-1, 1], ids=["pocos", "muchos"])
+def test_wrong_number_of_vectors_rolls_the_transaction_back(delta):
+    uno, dos = _clausula(1), _clausula(2)
+    eventos = []
+    proveedor = ProveedorConOtroNumeroDeVectores(eventos, delta)
+    with pytest.raises(ValueError):
+        _ejecutar([uno, dos], eventos=eventos, proveedor=proveedor)
+    nombres = _nombres(eventos)
+    assert "rollback" in nombres
+    assert "commit" not in nombres
+    assert "registro" not in nombres
+
+
+def test_a_failing_write_rolls_back_and_skips_the_registry():
+    uno = _clausula(1)
+    eventos = []
+    conn = ConexionQueFallaAlBorrar(eventos)
+    with pytest.raises(RuntimeError):
+        indexar([uno], FakeProveedor(eventos), conn)
+    nombres = _nombres(eventos)
+    assert nombres[-1] == "rollback"
+    assert "commit" not in nombres
+    assert "registro" not in nombres
+
+
+@pytest.mark.parametrize(
+    "previa, avisa",
+    [(("otra-huella",), True), (None, False), ("igual", False)],
+    ids=["distinta", "sin-previa", "igual"],
+)
+def test_warns_only_when_the_corpus_hash_changed(caplog, previa, avisa):
+    uno = _clausula(1)
+    if previa == "igual":
+        previa = (_huella_del_corpus([uno]),)
+    with caplog.at_level(logging.WARNING, logger="app.seguros.indexador"):
+        _ejecutar([uno], filas=[_fila(uno)], previa=previa)
+    mensajes = [r.getMessage() for r in caplog.records]
+    esperado = "El corpus ha cambiado desde la indexacion anterior"
+    assert (esperado in mensajes) is avisa
+
+
+def test_logs_the_counts_when_finished(caplog):
+    uno, dos = _clausula(1), _clausula(2)
+    with caplog.at_level(logging.INFO, logger="app.seguros.indexador"):
+        _ejecutar([uno, dos], filas=[_fila(uno)])
+    assert ("Indexacion terminada: 2 clausulas, 1 embebidas, 0 eliminadas"
+            in [r.getMessage() for r in caplog.records])
