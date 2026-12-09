@@ -2,6 +2,24 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-09 · Bloque 4: Paso 17, arreglo de H17.1 y pruebas del indexador
+
+### Añadido
+- 76 pruebas nuevas, hasta 240 en la suite: `test_indexador.py` (hashes, etiquetas, huellas, `planificar` y conformidad por clave de etiqueta), `test_indexar.py` (`indexar` con conexión y proveedor falsos), `test_indexar_corpus.py`, `test_indexador_cli.py` y `test_pgvector.py` (`8077171`, `557c4e2`, `a35ee4e`, `e3f567b`, `98d8bf8`, `fe32dda`, `aa51b50`).
+- Comprobación con la base real: con el `documento` de una cláusula cambiado, la pasada embebe 1 y actualiza `metadatos`; una segunda pasada embebe 0; al revertir, la base vuelve al estado inicial.
+
+### Cambiado
+- El indexador compara también las etiquetas de filtrado (`ramo` y `documento`) con las de la base: un cambio solo de etiquetas ya no deja `metadatos` obsoletos y re-embebe esa cláusula (`764e3a2`). Las etiquetas salen de una función única, `etiquetas`, que usan también la comparación y el `UPSERT` (`76f484d`).
+- `hash_corpus` incluye las etiquetas en JSON canónico: cada línea pasa a `source_id<tab>hash_contenido<tab>etiquetas` (`bf07c49`). La línea base del corpus de 42 cláusulas cambia de `48655ab9e6cc…` a `da3ec4790175…`, y el hash calculado en el contenedor (Linux) coincide con el de Windows. La primera pasada tras el cambio avisa una vez de «corpus cambiado» y escribe una fila nueva en `indexaciones` con 0 embebidas.
+- `hash_contenido` conserva su contrato: SHA-256 de `titulo + "\n" + texto`, sin etiquetas.
+
+### Decisiones
+- D17.20 = C: H17.1 se arregla dentro del Paso 17, antes de seguir con las pruebas.
+- D17.22 = D: comparar las etiquetas con las de la base; no se cambia el contrato de `hash_contenido` (se descartó meter las etiquetas en la huella del texto).
+- D17.22b = B: `hash_corpus` cubre las etiquetas.
+- D17.18 = A y D17.19 = A: conexión falsa propia (`FakeConexion`) y parches por la ruta donde viven los nombres.
+- Norma estricta: todo hallazgo importante que pueda afectar al comportamiento se resuelve en el momento; si depende de algo aún sin construir, se anotan su dueño y su disparador en el sitio donde se leerá.
+
 ## 2026-12-08 · Bloque 4: Paso 17, pruebas de `services/api`
 
 ### Añadido
