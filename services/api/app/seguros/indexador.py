@@ -73,14 +73,29 @@ def hash_contenido(clausula: Clausula) -> str:
 
 
 def hash_corpus(hashes: dict[str, str]) -> str:
-    """SHA-256 del corpus a partir de {source_id: hash_contenido}.
+    """SHA-256 del corpus a partir de {source_id: huella de la clausula}.
 
-    Una linea por clausula, "source_id<tab>hash", ordenadas por source_id y
+    La huella de cada clausula la da huella_clausula (contenido y etiquetas).
+    Una linea por clausula, "source_id<tab>huella", ordenadas por source_id y
     unidas con salto de linea (sin salto final). Incluir el identificador
     detecta tambien que una clausula cambie de id sin cambiar de contenido.
     """
     lineas = "\n".join(f"{i}\t{h}" for i, h in sorted(hashes.items()))
     return hashlib.sha256(lineas.encode("utf-8")).hexdigest()
+
+
+def _json_canonico(valor: dict[str, str]) -> str:
+    """JSON con claves ordenadas y sin espacios, igual en cualquier sistema."""
+    return json.dumps(valor, sort_keys=True, separators=(",", ":"))
+
+
+def huella_clausula(clausula: Clausula, hash_: str) -> str:
+    """Valor de la clausula en la huella del corpus: contenido y etiquetas.
+
+    Las etiquetas van en JSON canonico; un tabulador dentro de un valor sale
+    escapado (\\t), asi que la linea no se puede confundir con otra.
+    """
+    return f"{hash_}\t{_json_canonico(etiquetas(clausula))}"
 
 
 @dataclass(frozen=True)
@@ -164,7 +179,10 @@ def indexar(
             "indexador con --permitir-borrados"
         )
 
-    corpus = hash_corpus(hashes)
+    corpus = hash_corpus({
+        c.clause_id: huella_clausula(c, hashes[c.clause_id])
+        for c in clausulas
+    })
     previa = conn.execute(
         "SELECT hash_corpus FROM indexaciones ORDER BY id DESC LIMIT 1"
     ).fetchone()
