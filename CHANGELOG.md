@@ -2,6 +2,23 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-10 · Bloque 4: Paso 17, arreglos de los hallazgos H17.2 a H17.4
+
+### Añadido
+- 42 pruebas nuevas, hasta 282 en la suite: `test_migrations.py` (20: ejecutor de migraciones con conexión falsa, orden, checksum, reversión, versiones repetidas y registradas sin archivo; `2c203e5`, `8d7d20a`), 3 en `test_retrieve.py` sobre el registro del 503 (`46ccb44`) y 19 sobre el 422 de `/retrieve` (`060cd91`).
+- `app/api/validation.py`: manejador de `RequestValidationError` que reduce cada error del 422 a `type`, `loc` y `msg`; se registra en `main.py` y en las fixtures de las pruebas (`060cd91`).
+
+### Cambiado
+- `/retrieve` ya no registra la traza del proveedor en el 503: el registro lleva solo el nombre del tipo de la excepción y el de su causa, porque la causa encadenada conserva el mensaje del SDK, que en un 401 incluye la clave enmascarada (`46ccb44`).
+- `aplicar_migraciones` falla al arrancar si dos archivos comparten versión (antes de conectar) o si hay versiones registradas sin archivo (tras tomar el bloqueo y antes de aplicar nada); los mensajes listan los nombres o las versiones ordenados (`8d7d20a`).
+- El 422 de `/retrieve` ya no devuelve `input` (el valor enviado, sin tope de tamaño, también el de campos no aceptados) ni `ctx` (`060cd91`).
+
+### Decisiones
+- D17.23 = A: no registrar la traza (`exc_info`) en el 503, solo nombres de tipo. Un filtro de enmascarado en el registro raíz no cubriría a uvicorn, que usa manejadores propios con `propagate: false` (H17.2b, pendiente).
+- D17.24 = B: fallar el arranque ante versiones repetidas o registradas sin archivo; la opción de permitirlas de forma explícita queda aplazada (H17.3c, dueño: el paso de despliegue y retroceso).
+- D17.25 = A: lista blanca de claves (`type`, `loc`, `msg`) en un manejador propio, en vez de quitar solo `input`.
+- Anotados con dueño y disparador en las notas: H17.2b, H17.3c, H17.4b (`msg` del 422 con el valor recibido, por comprobar) y N17.9a (pydantic y starlette sin fijar).
+
 ## 2026-12-09 · Bloque 4: Paso 17, arreglo de H17.1 y pruebas del indexador
 
 ### Añadido
