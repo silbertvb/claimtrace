@@ -25,6 +25,9 @@ class _Resultado:
     def fetchone(self):
         return self._filas[0] if self._filas else None
 
+    def fetchall(self):
+        return self._filas
+
 
 class FakeConexion:
     """Conexion falsa: guarda el registro de migraciones y los eventos."""
@@ -46,6 +49,8 @@ class FakeConexion:
         elif sql.startswith("SELECT checksum FROM migrations"):
             checksum = self.registro.get(params[0])
             return _Resultado([] if checksum is None else [(checksum,)])
+        elif sql.startswith("SELECT version FROM migrations"):
+            return _Resultado([(version,) for version in self.registro])
         elif sql.startswith("INSERT INTO migrations"):
             version, nombre, checksum = params
             self.registro[version] = checksum
@@ -216,3 +221,57 @@ def test_it_rolls_back_a_failing_migration(carpeta, conexion):
     assert conexion.eventos[-3:] == [("begin",), ("rollback",), ("close",)]
     assert ("sql", "SELECT 2;\n") not in conexion.eventos
     assert conexion.cerrada
+
+
+# --- Carpeta y registro --------------------------------------------------
+
+
+def test_it_rejects_two_files_with_the_same_version(carpeta, conexion):
+    _escribir(carpeta, "001-a.sql", "SELECT 1;\n")
+    _escribir(carpeta, "001-b.sql", "SELECT 2;\n")
+    with pytest.raises(ErrorMigracion) as info:
+        aplicar_migraciones()
+    mensaje = str(info.value)
+    assert "001-a.sql" in mensaje
+    assert "001-b.sql" in mensaje
+    assert conexion.kwargs is None
+
+
+def test_it_lists_every_file_with_a_repeated_version(carpeta, conexion):
+    for nombre in ["001-a.sql", "001-b.sql", "002-c.sql", "002-d.sql"]:
+        _escribir(carpeta, nombre, "SELECT 1;\n")
+    _escribir(carpeta, "003-e.sql", "SELECT 1;\n")
+    with pytest.raises(ErrorMigracion) as info:
+        aplicar_migraciones()
+    mensaje = str(info.value)
+    assert "001-a.sql, 001-b.sql, 002-c.sql, 002-d.sql" in mensaje
+    assert "003-e.sql" not in mensaje
+
+
+def test_it_fails_if_a_registered_version_has_no_file(carpeta, conexion):
+    _escribir(carpeta, "001-a.sql", "SELECT 1;\n")
+    conexion.registro["001"] = HASH_SELECT_1
+    conexion.registro["002"] = "checksum-de-otra-migracion"
+    with pytest.raises(ErrorMigracion) as info:
+        aplicar_migraciones()
+    assert "002" in str(info.value)
+    assert conexion.eventos[:2] == [("lock", 40001), ("crear-registro",)]
+    assert ("begin",) not in conexion.eventos
+    assert conexion.cerrada
+
+
+def test_it_applies_nothing_if_there_are_orphan_versions(carpeta, conexion):
+    _escribir(carpeta, "002-b.sql", "SELECT 2;\n")
+    conexion.registro["001"] = "checksum-de-otra-migracion"
+    with pytest.raises(ErrorMigracion):
+        aplicar_migraciones()
+    assert ("sql", "SELECT 2;\n") not in conexion.eventos
+    assert conexion.registro == {"001": "checksum-de-otra-migracion"}
+
+
+def test_it_lists_the_orphan_versions_in_order(carpeta, conexion):
+    for version in ["005", "003", "004", "001", "002"]:
+        conexion.registro[version] = "checksum-" + version
+    with pytest.raises(ErrorMigracion) as info:
+        aplicar_migraciones()
+    assert "001, 002, 003, 004, 005" in str(info.value)
