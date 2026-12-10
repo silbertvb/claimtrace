@@ -5,8 +5,11 @@ import logging
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from fastapi.exceptions import RequestValidationError
 
+from app import main as main_module
 from app.api import retrieve as retrieve_module
+from app.api.validation import register_handlers, validation_error_handler
 from app.core.embeddings import ErrorEmbeddings
 from app.core.pgvector_retriever import PgvectorRetriever
 from app.core.retrieval import (
@@ -71,6 +74,7 @@ def fake():
 def client(fake):
     """Aplicacion minima con solo el router y el recuperador falso."""
     app = FastAPI()
+    register_handlers(app)
     app.include_router(retrieve_module.router)
     app.dependency_overrides[retrieve_module.get_retriever] = lambda: fake
     return TestClient(app)
@@ -80,6 +84,7 @@ def client(fake):
 def bare_client():
     """Aplicacion minima sin sustituir el recuperador."""
     app = FastAPI()
+    register_handlers(app)
     app.include_router(retrieve_module.router)
     return TestClient(app)
 
@@ -246,6 +251,48 @@ def test_a_body_that_is_not_json_returns_422(client, fake):
     assert response.status_code == 422
     assert response.json()["detail"][0]["type"] == "json_invalid"
     assert fake.calls == []
+
+
+@pytest.mark.parametrize("payload, error_type, loc", INVALID_BODIES)
+def test_a_422_error_has_only_type_loc_and_msg(
+    client, payload, error_type, loc
+):
+    response = client.post("/retrieve", json=payload)
+    assert response.status_code == 422
+    for error in response.json()["detail"]:
+        assert set(error) == {"type", "loc", "msg"}
+
+
+def test_a_422_does_not_return_the_text_of_a_long_query(client):
+    marker = "12345678Z"
+    query = "x" * MAX_QUERY_LENGTH + marker
+    response = client.post("/retrieve", json=body(consulta=query))
+    assert response.status_code == 422
+    assert marker not in response.text
+    assert len(response.text) < 500
+
+
+def test_a_422_does_not_return_the_value_of_an_unknown_field(client):
+    response = client.post("/retrieve", json={**body(), "K": "12345678Z"})
+    assert response.status_code == 422
+    assert "12345678Z" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "K"]
+
+
+def test_a_body_that_is_not_json_has_only_type_loc_and_msg(client):
+    response = client.post(
+        "/retrieve",
+        content="{no es json",
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 422
+    errors = response.json()["detail"]
+    assert [set(error) for error in errors] == [{"type", "loc", "msg"}]
+
+
+def test_the_real_app_registers_the_422_handler():
+    handlers = main_module.app.exception_handlers
+    assert handlers[RequestValidationError] is validation_error_handler
 
 
 # --- Recuperacion no disponible (503) ------------------------------------

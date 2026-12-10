@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 
 from app.api.retrieve import router as retrieve_router
+from app.api.validation import register_handlers
 from app.core.db import _conectar
 from app.core.logs import configurar_logs
 from app.core.migrations import aplicar_migraciones
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="ClaimTrace API", lifespan=lifespan)
+register_handlers(app)
 app.include_router(retrieve_router)
 
 
