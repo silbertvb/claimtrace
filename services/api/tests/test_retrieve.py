@@ -279,6 +279,23 @@ def test_a_422_does_not_return_the_value_of_an_unknown_field(client):
     assert response.json()["detail"][0]["loc"] == ["body", "K"]
 
 
+def test_a_422_does_not_return_the_text_of_a_long_ramo(client):
+    marker = "12345678Z"
+    response = client.post("/retrieve", json=body(ramo="x" * 3000 + marker))
+    assert response.status_code == 422
+    assert marker not in response.text
+    assert len(response.text) < 500
+
+
+def test_a_422_for_an_unknown_ramo_names_the_valid_ramos(client):
+    marker = "12345678Z"
+    response = client.post("/retrieve", json=body(ramo=marker))
+    assert response.status_code == 422
+    assert marker not in response.text
+    message = response.json()["detail"][0]["msg"]
+    assert "hogar" in message and "auto" in message
+
+
 def test_a_body_that_is_not_json_has_only_type_loc_and_msg(client):
     response = client.post(
         "/retrieve",

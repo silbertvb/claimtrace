@@ -19,7 +19,7 @@ from app.core.embeddings import ErrorEmbeddings
 from app.core.openai_embeddings import OpenAIEmbeddings
 from app.core.pgvector_retriever import PgvectorRetriever
 from app.core.retrieval import EvidenceRetriever, RetrievalError
-from app.seguros.filtros import filtro_por_ramo
+from app.seguros.filtros import RAMOS_POLIZA, RamoError, filtro_por_ramo
 
 log = logging.getLogger(__name__)
 
@@ -58,8 +58,15 @@ class RetrieveRequest(BaseModel):
     @field_validator("ramo")
     @classmethod
     def _ramo_valido(cls, valor: str) -> str:
-        # RamoError es un ValueError: Pydantic lo convierte en un 422.
-        filtro_por_ramo(valor)
+        # El mensaje de RamoError repite el ramo recibido, sin tope de
+        # longitud; el 422 lleva uno fijo y no devuelve el valor.
+        try:
+            filtro_por_ramo(valor)
+        except RamoError:
+            validos = ", ".join(RAMOS_POLIZA)
+            raise ValueError(
+                f"ramo no valido: debe ser uno de {validos}"
+            ) from None
         return valor
 
 
