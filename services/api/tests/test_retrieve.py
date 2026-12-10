@@ -291,6 +291,44 @@ def test_the_error_log_does_not_have_the_query_text(client, fake, caplog):
     assert "12345678Z" not in caplog.text
 
 
+CLAVE_FALSA = "clave-falsa-de-prueba"
+
+
+def _error_con_clave_en_la_causa():
+    """ErrorEmbeddings cuya causa encadenada lleva una clave falsa."""
+    causa = RuntimeError(f"Incorrect API key provided: {CLAVE_FALSA}")
+    error = ErrorEmbeddings("fallo del proveedor (AuthenticationError)")
+    error.__cause__ = causa
+    return error
+
+
+def test_the_error_log_has_no_provider_message(client, fake, caplog):
+    fake.error = _error_con_clave_en_la_causa()
+    with caplog.at_level(logging.INFO, logger="app.api.retrieve"):
+        response = client.post("/retrieve", json=body())
+    assert response.status_code == 503
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert CLAVE_FALSA not in caplog.text
+    assert "Traceback" not in caplog.text
+
+
+def test_the_error_log_has_the_type_names(client, fake, caplog):
+    fake.error = _error_con_clave_en_la_causa()
+    with caplog.at_level(logging.INFO, logger="app.api.retrieve"):
+        client.post("/retrieve", json=body())
+    assert "ErrorEmbeddings" in caplog.text
+    assert "causa: RuntimeError" in caplog.text
+
+
+def test_the_error_log_says_when_there_is_no_cause(client, fake, caplog):
+    fake.error = RetrievalError("fallo de la base")
+    with caplog.at_level(logging.INFO, logger="app.api.retrieve"):
+        client.post("/retrieve", json=body())
+    assert "RetrievalError" in caplog.text
+    assert "causa: ninguna" in caplog.text
+
+
 # --- get_retriever -------------------------------------------------------
 
 

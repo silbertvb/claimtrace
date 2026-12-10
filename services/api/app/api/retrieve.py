@@ -90,8 +90,17 @@ class RetrieveResponse(BaseModel):
 
 
 def _no_disponible(exc: Exception) -> HTTPException:
-    """503 con solo el nombre del tipo; el detalle va al registro."""
-    log.error("Recuperacion no disponible", exc_info=exc)
+    """503 con solo el nombre del tipo; el registro lleva lo mismo.
+
+    No se registra la traza: su causa encadenada conserva el mensaje del
+    SDK, que en un 401 incluye la clave enmascarada.
+    """
+    causa = exc.__cause__
+    log.error(
+        "Recuperacion no disponible: %s (causa: %s)",
+        type(exc).__name__,
+        type(causa).__name__ if causa is not None else "ninguna",
+    )
     return HTTPException(
         status_code=503,
         detail=f"recuperacion no disponible: {type(exc).__name__}",
