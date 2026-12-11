@@ -19,6 +19,7 @@ partir del JSON de una ejecucion de desarrollo.
 """
 
 import argparse
+import http.client
 import json
 import sys
 import time
@@ -215,9 +216,9 @@ def comprobar_respuesta(datos, consulta):
 def llamar_retrieve(consulta, ramo, k, url=URL_RETRIEVE, timeout=TIMEOUT_S):
     """Llama a POST /retrieve y devuelve (respuesta, latencia_ms).
 
-    Cualquier fallo (API apagada, 422, 503, tiempo agotado o respuesta
-    que no es JSON) se convierte en MedicionError. Ignora los proxies del
-    sistema: la API es local.
+    Cualquier fallo (API apagada, 422, 503, tiempo agotado, conexion cortada,
+    o respuesta que no es JSON) se convierte en MedicionError.
+    Ignora los proxies del sistema: la API es local.
     """
     cuerpo = json.dumps({"consulta": consulta, "ramo": ramo, "k": k})
     peticion = urllib.request.Request(
@@ -238,7 +239,10 @@ def llamar_retrieve(consulta, ramo, k, url=URL_RETRIEVE, timeout=TIMEOUT_S):
         raise MedicionError(
             f"/retrieve respondio {error.code}: {detalle}"
         ) from error
-    except (urllib.error.URLError, TimeoutError) as error:
+    except (OSError, http.client.HTTPException) as error:
+        # URLError, TimeoutError, ConnectionError son OSError.
+        # urllib no envuelve en URLError los fallos al leer la respuesta, y
+        # HTTPException (lectura corta, cierre) no es un OSError.
         raise MedicionError(f"No se puede llamar a {url}: {error}") from error
     except ValueError as error:
         raise MedicionError(f"La respuesta no es JSON: {error}") from error
