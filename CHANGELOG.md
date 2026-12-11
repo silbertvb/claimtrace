@@ -2,6 +2,22 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-11 · Bloque 4: Paso 17, arreglos de los hallazgos H17.4b a H17.5d
+
+### Añadido
+- 10 pruebas nuevas, hasta 292 en la suite: 2 del 422 de `/retrieve` (un ramo largo y un ramo corto inválido; `751ea09`), 7 de `db.py` y del recuperador (cada una de las cinco variables que falta, valores que llegan a `psycopg` sin cambios y error de configuración convertido; `d935792`) y 1 que fija el 503 con el cuerpo inválido y la clave ausente (`d3cdfea`).
+- `ErrorConfiguracion` y `_variable` en `db.py`: el error nombra la variable que falta y nunca su valor (`d935792`).
+
+### Cambiado
+- El 422 de `/retrieve` ya no repite el ramo recibido: un ramo no válido devuelve un mensaje fijo que nombra los ramos válidos, sin el valor ni su tamaño (`751ea09`).
+- `_conectar` lanza `ErrorConfiguracion` cuando falta una variable, y el recuperador lo convierte en `RetrievalError` (503 en `/retrieve`). Con una variable ausente la API ni arranca, porque las migraciones del arranque llaman a `_conectar`; el arreglo da un mensaje claro y una defensa propia (`d935792`).
+
+### Decisiones
+- D17.26 = A: un push al final de cada jornada, en lugar de uno por paso. El Paso 17 creció con los hallazgos y a 10 dic había unos 25 commits solo en el equipo del autor.
+- D17.27 = B: `_ramo_valido` lanza un mensaje fijo en lugar del de `RamoError`, que repite el ramo recibido; se descartó añadir un tope de longitud porque, con el mensaje fijo, el tamaño de la respuesta ya no depende de la entrada.
+- D17.28 = A: un error propio de configuración con el nombre de la variable, convertido en `RetrievalError` en el recuperador.
+- Anotados con dueño y disparador en las notas: H17.5c (`llamar_retrieve` no convierte `ConnectionError` ni `http.client.HTTPException`), H17.2b (si un filtro de enmascarado añade algo) y N17.7e (`.env.example` con `POSTGRES_PASSWORD=change_me`, un marcador).
+
 ## 2026-12-10 · Bloque 4: Paso 17, arreglos de los hallazgos H17.2 a H17.4
 
 ### Añadido
