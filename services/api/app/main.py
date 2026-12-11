@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from app.api.retrieve import router as retrieve_router
 from app.api.validation import register_handlers
 from app.core.db import _conectar
+from app.core.embeddings import ErrorEmbeddings
 from app.core.logs import configurar_logs
 from app.core.migrations import aplicar_migraciones
 from app.seguros.indexador import indexar_corpus
@@ -25,7 +26,15 @@ async def lifespan(app: FastAPI):
     Si una migración o la indexación falla, la API no arranca.
     """
     aplicar_migraciones()
-    indexar_corpus()
+    try:
+        indexar_corpus()
+    except ErrorEmbeddings as error:
+        # La causa encadenada lleva el texto del SDK, que con un 401 puede
+        # incluir la clave enmascarada, y uvicorn imprime la traza entera.
+        # El mensaje de ErrorEmbeddings es propio y basta para diagnosticar.
+        raise RuntimeError(
+            f"fallo la indexacion al arrancar: {error}"
+        ) from None
     yield
 
 app = FastAPI(title="ClaimTrace API", lifespan=lifespan)
