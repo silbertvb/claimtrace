@@ -59,5 +59,7 @@ def health() -> dict:
         with _conectar() as conn:
             conn.execute("SELECT 1")
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"db no disponible: {type(exc).__name__}")
+        raise HTTPException(
+            status_code=503, detail=f"db no disponible: {type(exc).__name__}"
+        )
     return {"status": "ok", "db": "ok"}
