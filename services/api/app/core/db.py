@@ -4,6 +4,23 @@ import os
 import psycopg
 
 
+class ErrorConfiguracion(Exception):
+    """Falta una variable de entorno de la conexion a Postgres."""
+
+
+def _variable(nombre: str) -> str:
+    """Valor de una variable de entorno; si falta, un error que la nombra.
+
+    El error lleva el nombre de la variable y nunca su valor.
+    """
+    try:
+        return os.environ[nombre]
+    except KeyError:
+        raise ErrorConfiguracion(
+            f"falta la variable de entorno {nombre}"
+        ) from None
+
+
 def _conectar(autocommit: bool = False) -> psycopg.Connection:
     """Abre una conexión a Postgres con las variables de entorno.
 
@@ -14,13 +31,16 @@ def _conectar(autocommit: bool = False) -> psycopg.Connection:
 
     Devuelve:
         Conexión abierta. Quien la llama debe cerrarla.
+
+    Lanza:
+        ErrorConfiguracion: si falta alguna de las cinco variables.
     """
     return psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=os.environ["POSTGRES_PORT"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        dbname=os.environ["POSTGRES_DB"],
+        host=_variable("POSTGRES_HOST"),
+        port=_variable("POSTGRES_PORT"),
+        user=_variable("POSTGRES_USER"),
+        password=_variable("POSTGRES_PASSWORD"),
+        dbname=_variable("POSTGRES_DB"),
         connect_timeout=3,
         autocommit=autocommit,
     )

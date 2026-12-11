@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import psycopg
 
-from app.core.db import _conectar
+from app.core.db import ErrorConfiguracion, _conectar
 from app.core.embeddings import EmbeddingProvider
 from app.core.pgvector import vector_to_text
 from app.core.retrieval import (
@@ -69,8 +69,9 @@ class PgvectorRetriever(EvidenceRetriever):
         if not isinstance(filter, MetadataFilter):
             raise RetrievalError("filter debe ser un MetadataFilter")
 
-        # 2. Embedding de la consulta, sin recortarla. ErrorEmbeddings
-        # pasa tal cual.
+        # 2. Embedding de la consulta, sin recortarla. Es la llamada de
+        # pago: va despues de validar las entradas. ErrorEmbeddings pasa
+        # tal cual.
         vector = vector_to_text(self._provider.embed([query])[0])
 
         # 3. Comprobar el modelo y buscar, en una conexion que se cierra.
@@ -84,6 +85,11 @@ class PgvectorRetriever(EvidenceRetriever):
                     vector,
                     k,
                 )).fetchall()
+        except ErrorConfiguracion as e:
+            # Solo el nombre de la variable que falta, nunca su valor.
+            raise RetrievalError(
+                f"configuracion de la base incompleta: {e}"
+            ) from e
         except psycopg.Error as e:
             # Solo el nombre del tipo: el mensaje de psycopg puede llevar
             # datos de la conexion. La causa completa queda encadenada.
