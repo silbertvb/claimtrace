@@ -2,21 +2,28 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
-## 2026-12-11 · Bloque 4: Paso 17, arreglos de los hallazgos H17.4b a H17.5d
+## 2026-12-11 · Bloque 4: Paso 17, arreglos de errores del 422, de configuración, de red y de arranque
 
 ### Añadido
-- 10 pruebas nuevas, hasta 292 en la suite: 2 del 422 de `/retrieve` (un ramo largo y un ramo corto inválido; `751ea09`), 7 de `db.py` y del recuperador (cada una de las cinco variables que falta, valores que llegan a `psycopg` sin cambios y error de configuración convertido; `d935792`) y 1 que fija el 503 con el cuerpo inválido y la clave ausente (`d3cdfea`).
+- 24 pruebas nuevas, hasta 306 en la suite: 2 del 422 de `/retrieve` (un ramo largo y un ramo corto inválido; `751ea09`), 7 de `db.py` y del recuperador (cada una de las cinco variables que falta, valores que llegan a `psycopg` sin cambios y error de configuración convertido; `d935792`), 1 que fija el 503 con el cuerpo inválido y la clave ausente (`d3cdfea`), 12 de `llamar_retrieve` en `evaluation/tests/test_medir_recuperacion.py` (seis errores de red, cada uno al abrir y al leer la respuesta; `ad4d280`) y 2 del arranque de la API en `test_main_lifespan.py` (un fallo del proveedor que no muestra el texto del SDK y un arranque normal como control; `859c2e7`).
 - `ErrorConfiguracion` y `_variable` en `db.py`: el error nombra la variable que falta y nunca su valor (`d935792`).
+- `evaluation/tests/` con las primeras pruebas de la herramienta de medida, y `pytest.ini` recoge `evaluation` en `pythonpath` y `testpaths` (`ad4d280`).
 
 ### Cambiado
 - El 422 de `/retrieve` ya no repite el ramo recibido: un ramo no válido devuelve un mensaje fijo que nombra los ramos válidos, sin el valor ni su tamaño (`751ea09`).
 - `_conectar` lanza `ErrorConfiguracion` cuando falta una variable, y el recuperador lo convierte en `RetrievalError` (503 en `/retrieve`). Con una variable ausente la API ni arranca, porque las migraciones del arranque llaman a `_conectar`; el arreglo da un mensaje claro y una defensa propia (`d935792`).
+- `llamar_retrieve` (la herramienta de medida) convierte en `MedicionError` cualquier `OSError` y `http.client.HTTPException`, no solo `URLError` y `TimeoutError`: urllib no envuelve en `URLError` los cortes de conexión al leer la respuesta, y uno en mitad de una medición larga habría terminado en una traza en lugar de un mensaje (`ad4d280`).
+- El arranque de la API ya no imprime el texto del SDK: si la indexación falla por el proveedor de embeddings, el `lifespan` relanza un `RuntimeError` con el mensaje propio y sin la causa encadenada, que con un 401 lleva la clave enmascarada y uvicorn imprime entera (`859c2e7`).
+- La línea larga del 503 de `/health` queda partida en tres, sin cambio de comportamiento (`3341b51`).
 
 ### Decisiones
 - D17.26 = A: un push al final de cada jornada, en lugar de uno por paso. El Paso 17 creció con los hallazgos y a 10 dic había unos 25 commits solo en el equipo del autor.
 - D17.27 = B: `_ramo_valido` lanza un mensaje fijo en lugar del de `RamoError`, que repite el ramo recibido; se descartó añadir un tope de longitud porque, con el mensaje fijo, el tamaño de la respuesta ya no depende de la entrada.
 - D17.28 = A: un error propio de configuración con el nombre de la variable, convertido en `RetrievalError` en el recuperador.
-- Anotados con dueño y disparador en las notas: H17.5c (`llamar_retrieve` no convierte `ConnectionError` ni `http.client.HTTPException`), H17.2b (si un filtro de enmascarado añade algo) y N17.7e (`.env.example` con `POSTGRES_PASSWORD=change_me`, un marcador).
+- D17.29 = B: `llamar_retrieve` captura `(OSError, http.client.HTTPException)` en lugar de una lista de tipos de red; dentro del `try` solo hay red y decodificación, y la lista explícita dejaba fuera el `OSError` sin subclase propia (red caída durante la lectura), que una prueba demostró.
+- D17.30 = C: el `lifespan` corta la cadena de causas del error del proveedor de embeddings en lugar de usar un filtro de enmascarado, que tendría que adivinar el formato de una clave enmascarada; el filtro queda sin implementar, con un disparador: que otro componente empiece a registrar excepciones de terceros.
+- D17.31 = C: la línea larga de `/health` se parte en un commit propio, sin mezclarla con el arreglo del arranque.
+- Anotados con dueño y disparador en las notas: N17.7e (`.env.example` con `POSTGRES_PASSWORD=change_me`, un marcador), N17.4-a (`llamar_retrieve` construye la petición antes del `try`, así que una URL inválida daría un `ValueError` sin convertir; hoy no hay opción `--url`), N17.4-b (`comprobar_respuesta` no valida cada elemento de `evidencias`) y N17.6e (decidir si `test_main_lifespan.py` se une a `test_main.py`).
 
 ## 2026-12-10 · Bloque 4: Paso 17, arreglos de los hallazgos H17.2 a H17.4
 
