@@ -417,6 +417,19 @@ def test_without_an_api_key_the_endpoint_returns_503(bare_client, monkeypatch):
     }
 
 
+def test_an_invalid_body_without_an_api_key_still_gives_503(
+    bare_client, monkeypatch
+):
+    # FastAPI resuelve la dependencia antes de validar el cuerpo (ADR-004,
+    # D5): un servicio caido es un 503 aunque el cuerpo sea invalido.
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    response = bare_client.post("/retrieve", json=body(k=0))
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "recuperacion no disponible: ErrorEmbeddings"
+    }
+
+
 def test_with_an_api_key_get_retriever_builds_one_and_reuses_it(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "clave-falsa-de-prueba")
     first = retrieve_module.get_retriever()
