@@ -224,3 +224,10 @@ def test_an_embedding_error_passes_through_without_connecting():
     with pytest.raises(ErrorEmbeddings):
         retrieve(connection, provider)
     assert connection.opened == 0
+
+
+def test_the_search_filters_by_the_metadata_field():
+    # La conexion falsa no ejecuta el SQL, asi que el filtro se comprueba
+    # en el texto de la consulta. Contra Postgres se comprueba aparte.
+    where = "WHERE metadatos ->> %s::text = ANY(%s::text[])"
+    assert where in module._BUSCAR
