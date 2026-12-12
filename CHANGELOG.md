@@ -2,6 +2,24 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-12 · Bloque 4: Paso 17, pruebas de los adaptadores y errores sin traza ni silencio
+
+### Añadido
+- 64 pruebas nuevas, hasta 370 en la suite: 27 de `PgvectorRetriever` con conexión y proveedor falsos (`a086421`), 11 sobre los fallos del proveedor de embeddings (`682d420`), 18 del resto del adaptador de OpenAI (`bc71ac8`), 3 de la configuración de logs (`2c43ba1`), 2 del registro de `/health` (`2a0f31b`), 2 del comando del indexador (`cb6e1a7`) y 1 que exige el filtro por ramo en la consulta de búsqueda (`cf3db81`).
+
+### Cambiado
+- Cualquier fallo del proveedor de embeddings, también una respuesta vacía o mal formada, se convierte en `ErrorEmbeddings`; antes podía escapar como otro tipo de excepción (`682d420`).
+- `/health` deja en el registro por qué responde 503: el nombre del tipo del error y, si falta una variable de entorno, cuál es; la respuesta no cambia (`2a0f31b`).
+- El comando del indexador informa en una línea, sin traza, cuando falta una variable de conexión o falla la base; de un error de `psycopg` solo registra el tipo, y `--depurar` sigue mostrando la traza completa (`cb6e1a7`).
+
+### Decisiones
+- D17.32 = C: `embed()` captura cualquier excepción en la llamada al SDK, y `TypeError` y `AttributeError` al procesar la respuesta; se asume que un error de programación en ese bloque se vería como respuesta que no se pudo procesar.
+- D17.33 = A: la falta de registro en `/health` se resuelve ahora y no en la limpieza del paso, porque afecta al diagnóstico.
+- D17.34 = B: `/health` registra el tipo del error y solo el mensaje propio de configuración; el texto de terceros puede llevar datos de la conexión.
+- D17.35 = C: el indexador trata como errores previstos los de configuración y los de base; antes de decidir se reprodujeron los dos con el comando real.
+- D17.36 = A: el filtro por ramo se protege con una prueba sobre el texto del SQL, porque la conexión falsa no lo ejecuta; la comprobación contra Postgres queda para la verificación final del paso.
+- Anotados con dueño y disparador en las notas: N17.6f (el docstring de `retrieve.py` remite a un archivo que no está en el repositorio) y N17.7h (una frase de ADR-004 sobre excepciones sin ejercitar ha quedado desfasada).
+
 ## 2026-12-11 · Bloque 4: Paso 17, arreglos de errores del 422, de configuración, de red y de arranque
 
 ### Añadido
