@@ -55,3 +55,39 @@ def test_health_returns_503_with_only_the_type_name(client, monkeypatch):
     assert response.status_code == 503
     assert response.json() == {"detail": "db no disponible: OSError"}
     assert "secreta" not in response.text
+
+
+def health_log(caplog):
+    """Nivel y texto de las lineas que escribe app.main."""
+    return [
+        (record.levelname, record.getMessage())
+        for record in caplog.records
+        if record.name == "app.main"
+    ]
+
+
+def test_health_logs_the_type_name_but_not_the_message(
+    client, monkeypatch, caplog
+):
+    connection = FakeConnection(error=OSError("host=db password=secreta"))
+    monkeypatch.setattr(main, "_conectar", lambda: connection)
+    client.get("/health")
+    assert health_log(caplog) == [("ERROR", "db no disponible: OSError")]
+    assert "secreta" not in caplog.text
+
+
+def test_health_logs_which_variable_is_missing(client, monkeypatch, caplog):
+    # Sin falso: el _conectar real falla al leer la primera variable, antes
+    # de intentar ninguna conexion.
+    monkeypatch.delenv("POSTGRES_HOST", raising=False)
+    response = client.get("/health")
+    assert response.json() == {
+        "detail": "db no disponible: ErrorConfiguracion"
+    }
+    assert health_log(caplog) == [
+        (
+            "ERROR",
+            "db no disponible: ErrorConfiguracion: "
+            "falta la variable de entorno POSTGRES_HOST",
+        )
+    ]

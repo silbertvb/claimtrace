@@ -4,19 +4,21 @@ Registra /health (comprueba que el servicio arranca y llega a la base) y el
 router de /retrieve (app/api/retrieve.py). La lógica de negocio restante
 (triage, LangGraph) se añade en bloques posteriores.
 """
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
 from app.api.retrieve import router as retrieve_router
 from app.api.validation import register_handlers
-from app.core.db import _conectar
+from app.core.db import ErrorConfiguracion, _conectar
 from app.core.embeddings import ErrorEmbeddings
 from app.core.logs import configurar_logs
 from app.core.migrations import aplicar_migraciones
 from app.seguros.indexador import indexar_corpus
 
 configurar_logs()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -59,6 +61,12 @@ def health() -> dict:
         with _conectar() as conn:
             conn.execute("SELECT 1")
     except Exception as exc:
+        # El texto de un error de psycopg puede llevar host o usuario: solo
+        # se registra el de ErrorConfiguracion, que es propio.
+        reason = type(exc).__name__
+        if isinstance(exc, ErrorConfiguracion):
+            reason = f"{reason}: {exc}"
+        logger.error("db no disponible: %s", reason)
         raise HTTPException(
             status_code=503, detail=f"db no disponible: {type(exc).__name__}"
         )
