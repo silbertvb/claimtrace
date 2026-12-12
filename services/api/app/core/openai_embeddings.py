@@ -6,7 +6,7 @@ variable de entorno LLM_API_KEY al crear el objeto; nunca se imprime.
 
 import os
 
-from openai import OpenAI, OpenAIError
+from openai import OpenAI
 
 from app.core.embeddings import EmbeddingProvider, ErrorEmbeddings
 
@@ -51,13 +51,27 @@ class OpenAIEmbeddings(EmbeddingProvider):
                 model=self.modelo,
                 input=textos,
             )
-        except OpenAIError as error:
+        except Exception as error:
+            # Cualquier fallo, no solo OpenAIError: el SDK lanza ValueError
+            # ante una respuesta sin datos.
             # Mensaje propio: no se copia el del SDK. El original queda
             # encadenado con `from` para poder depurarlo.
             raise ErrorEmbeddings(
                 f"fallo al llamar al proveedor de embeddings ({type(error).__name__})"
             ) from error
 
+        try:
+            return self._read_vectors(respuesta, textos)
+        except (TypeError, AttributeError) as error:
+            raise ErrorEmbeddings(
+                "no se pudo procesar la respuesta del proveedor"
+                f" ({type(error).__name__})"
+            ) from error
+
+    def _read_vectors(
+        self, respuesta, textos: list[str]
+    ) -> list[list[float]]:
+        """Vectores en el orden de `textos`, comprobados."""
         elementos = respuesta.data
         if len(elementos) != len(textos):
             raise ErrorEmbeddings(
