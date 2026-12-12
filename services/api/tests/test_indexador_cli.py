@@ -3,8 +3,10 @@ import logging
 import sys
 from types import SimpleNamespace
 
+import psycopg
 import pytest
 
+from app.core.db import ErrorConfiguracion
 from app.core.embeddings import ErrorEmbeddings
 from app.core.migrations import ErrorMigracion
 from app.seguros import indexador
@@ -66,8 +68,12 @@ def test_flag_allows_deleting(cli, monkeypatch):
         ("error_indexar", ErrorClausulas("corpus roto")),
         ("error_indexar", ErrorIndexacion("indexacion rota")),
         ("error_indexar", ErrorEmbeddings("embeddings rotos")),
+        ("error_migraciones", ErrorConfiguracion("falta una variable")),
     ],
-    ids=["migracion", "clausulas", "indexacion", "embeddings"],
+    ids=[
+        "migracion", "clausulas", "indexacion", "embeddings",
+        "configuracion",
+    ],
 )
 def test_expected_errors_exit_with_code_1_and_log_the_message(
     cli, monkeypatch, caplog, fase, error
@@ -112,3 +118,21 @@ def test_an_unknown_argument_exits_with_code_2_and_does_nothing(
         _lanzar(monkeypatch, "--no-existe")
     assert info.value.code == 2
     assert cli.registro == []
+
+
+def test_a_database_error_logs_only_the_type_name(
+    cli, monkeypatch, caplog
+):
+    cli.error_migraciones = psycopg.OperationalError(
+        "host=db password=secreta"
+    )
+    with caplog.at_level(logging.ERROR, logger="app.seguros.indexador"):
+        with pytest.raises(SystemExit) as info:
+            _lanzar(monkeypatch)
+    assert info.value.code == 1
+    registros = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert [r.getMessage() for r in registros] == [
+        "error de base de datos: OperationalError"
+    ]
+    assert registros[0].exc_info is None
+    assert "secreta" not in caplog.text

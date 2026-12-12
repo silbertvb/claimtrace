@@ -273,6 +273,9 @@ def main() -> None:
     args = parser.parse_args()
     configurar_logs()
     # Importados aqui por la misma razon que en indexar_corpus.
+    import psycopg
+
+    from app.core.db import ErrorConfiguracion
     from app.core.embeddings import ErrorEmbeddings
     from app.core.migrations import ErrorMigracion, aplicar_migraciones
     from app.seguros.clausulas import ErrorClausulas
@@ -281,11 +284,18 @@ def main() -> None:
         aplicar_migraciones()
         indexar_corpus(args.permitir_borrados)
     except (
-        ErrorMigracion, ErrorClausulas, ErrorIndexacion, ErrorEmbeddings
+        ErrorMigracion, ErrorClausulas, ErrorIndexacion, ErrorEmbeddings,
+        ErrorConfiguracion,
     ) as error:
         if args.depurar:
             raise
         log.error("%s", error)
+        raise SystemExit(1)
+    except psycopg.Error as error:
+        # Su texto puede llevar host o usuario: solo se registra el tipo.
+        if args.depurar:
+            raise
+        log.error("error de base de datos: %s", type(error).__name__)
         raise SystemExit(1)
 
 
