@@ -2,6 +2,19 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-16 · Bloque 4: Paso 17, pruebas de la herramienta de medida (reparto y recall)
+
+### Añadido
+- 69 pruebas nuevas, hasta 439 en la suite: 27 de `particionar.py` (`fe374dd`) y 42 de las funciones de recall de `medir_recuperacion.py` (`c13cd53`).
+- Las pruebas de `particionar.py` escriben solo en carpetas temporales, así que `evaluation/particion.json` no se toca; dos lo leen sin modificarlo: una comprueba que el reparto publicado cumple las reglas (recuentos, casos de regresión apartados, dos tercios por estrato) y otra que se regenera idéntico desde `data/reclamaciones.json`.
+- Cada prueba nueva se vio fallar antes de darla por buena: se estropeó el código a propósito (fórmula del reparto, orden por huella, escritura con acentos, aborto si falta un caso de regresión, codificación de la huella, apartado de la regresión, saltos de línea, bordes de `k` y `k_max`) y se restauró con `git restore` tras cada rotura.
+- Queda fijado que `todas_recuperadas` con esperadas vacías es un error y no un `True` silencioso, y que el recall mira exactamente las `k` primeras devueltas.
+
+### Decisiones
+- D17.37 = A: los fallos de `evaluation/` que hoy escapan sin convertir (URL no válida, JSON con bytes que no son UTF-8, casos con claves ausentes, cuerpo de un error HTTP ilegible, carpeta de salida que no se puede crear, respuesta con una forma inesperada) se corregirán para que acaben en `MedicionError`, uno por grupo y con la prueba en rojo primero. Solo cambian caminos de error y los JSON oficiales no se ven afectados. Hoy no se corrigió ninguno: empiezan en el siguiente subpaso.
+- `.vscode/settings.json` (solo `files.eol`) se mantiene versionado; `evaluation/resultados/prueba/` sigue sin versionar a propósito, por `.gitignore`: son ensayos locales, y los tres JSON oficiales del 5 dic sí están en el repositorio.
+- Anotados con dueño y disparador en las notas: N17.4-d, N17.4-e, N17.4-f, N17.4-g y N17.4-h (los fallos de `evaluation/` de D17.37, cada uno en el subpaso de su función) y que las dos pruebas del reparto oficial obligan a regenerar a la vez `data/reclamaciones.json` y `evaluation/particion.json` si cambian los datos.
+
 ## 2026-12-12 · Bloque 4: Paso 17, pruebas de los adaptadores y errores sin traza ni silencio
 
 ### Añadido
