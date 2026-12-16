@@ -1,0 +1,213 @@
+"""Pruebas de particionar.py: reparto desarrollo, evaluacion y regresion.
+
+Las pruebas escriben solo en carpetas temporales: evaluation/particion.json
+es el reparto oficial y no se toca. Las dos ultimas lo leen sin modificarlo.
+"""
+
+import json
+
+import pytest
+
+import particionar
+
+OFFICIAL_DATA = particionar.ENTRADA
+OFFICIAL_PARTITION = particionar.SALIDA
+
+
+def make_case(claim_id, destino="triage", abstencion=False, motivo=None):
+    return {
+        "claim_id": claim_id,
+        "esperado_abstencion": abstencion,
+        "motivo_abstencion": motivo,
+        "destino_esperado": destino,
+    }
+
+
+def regression_cases():
+    return [make_case(i, destino="apartado") for i in particionar.REGRESION]
+
+
+def sample_cases():
+    """Seis casos de un estrato, uno de otro y los cuatro de regresion."""
+    cases = [make_case(f"CLM-100{i}") for i in range(1, 7)]
+    cases.append(make_case("CLM-2001", abstencion=True, motivo="sin-poliza"))
+    return cases + regression_cases()
+
+
+@pytest.fixture
+def files(tmp_path, monkeypatch):
+    """Entrada y salida en una carpeta temporal."""
+    entrada = tmp_path / "reclamaciones.json"
+    salida = tmp_path / "particion.json"
+    monkeypatch.setattr(particionar, "ENTRADA", entrada)
+    monkeypatch.setattr(particionar, "SALIDA", salida)
+    return entrada, salida
+
+
+def partition(files, cases):
+    """Ejecuta main() con esos casos y devuelve el JSON escrito."""
+    entrada, salida = files
+    entrada.write_text(json.dumps(cases), encoding="utf-8")
+    particionar.main()
+    return json.loads(salida.read_text(encoding="utf-8"))
+
+
+# --- Funciones sueltas ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "n, expected",
+    [(0, 0), (1, 1), (2, 1), (3, 2), (4, 3), (5, 3), (6, 4), (9, 6), (10, 7)],
+)
+def test_two_thirds_rounded_with_integers(n, expected):
+    assert particionar.n_desarrollo(n) == expected
+
+
+def test_the_hash_is_the_sha256_in_hexadecimal():
+    assert particionar.huella("abc") == (
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    )
+
+
+def test_the_hash_encodes_in_utf8():
+    assert particionar.huella("CLM-\u00f1") == (
+        "f6b4f59ac187e02c82fd6f044c855cc4e95d6c12f691c973673c3aae2fc37943"
+    )
+
+
+def test_the_hash_has_64_lowercase_hex_characters():
+    value = particionar.huella("CLM-0001")
+    assert len(value) == 64
+    assert value == value.lower()
+    int(value, 16)
+
+
+def test_an_abstention_case_goes_to_its_reason():
+    case = make_case("CLM-1", destino="x", abstencion=True, motivo="motivo")
+    assert particionar.estrato(case) == "motivo"
+
+
+def test_an_abstention_without_a_reason_is_an_error():
+    case = make_case("CLM-9", abstencion=True, motivo=None)
+    with pytest.raises(ValueError, match="CLM-9"):
+        particionar.estrato(case)
+
+
+def test_a_case_without_abstention_goes_to_its_destination():
+    case = make_case("CLM-1", destino="triage", motivo="ignorado")
+    assert particionar.estrato(case) == "triage"
+
+
+# --- main() con datos y rutas temporales ---------------------------------
+
+
+def test_the_regression_cases_are_the_agreed_ones():
+    # AVISO de particionar.py: cambiarlos invalida lo documentado.
+    assert particionar.REGRESION == (
+        "CLM-0011", "CLM-0012", "CLM-0013", "CLM-0016",
+    )
+
+
+def test_each_stratum_is_split_on_its_own(files):
+    data = partition(files, sample_cases())
+    assert data["estratos"] == {
+        "sin-poliza": {"n": 1, "desarrollo": 1, "evaluacion": 0},
+        "triage": {"n": 6, "desarrollo": 4, "evaluacion": 2},
+    }
+    assert data["recuentos"] == {
+        "desarrollo": 5, "evaluacion": 2, "regresion": 4,
+    }
+
+
+def test_the_first_by_hash_go_to_development(files):
+    cases = sample_cases()
+    data = partition(files, cases)
+    triage = [f"CLM-100{i}" for i in range(1, 7)]
+    expected = sorted(triage, key=particionar.huella)[:4]
+    development = [
+        i for i in triage if data["casos"][i] == "desarrollo"
+    ]
+    assert sorted(development) == sorted(expected)
+
+
+def test_the_regression_cases_stay_apart(files):
+    data = partition(files, sample_cases())
+    for claim_id in particionar.REGRESION:
+        assert data["casos"][claim_id] == "regresion"
+    assert sum(d["n"] for d in data["estratos"].values()) == 7
+
+
+def test_the_cases_are_sorted_by_claim_id(files):
+    data = partition(files, sample_cases())
+    assert list(data["casos"]) == sorted(data["casos"])
+
+
+def test_the_input_order_does_not_change_the_result(files):
+    cases = sample_cases()
+    first = partition(files, cases)
+    text = files[1].read_text(encoding="utf-8")
+    second = partition(files, list(reversed(cases)))
+    assert second == first
+    assert files[1].read_text(encoding="utf-8") == text
+
+
+def test_a_missing_regression_case_stops_everything(files):
+    cases = [c for c in sample_cases() if c["claim_id"] != "CLM-0016"]
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(ValueError, match="CLM-0016"):
+        particionar.main()
+    assert not files[1].exists()
+
+
+def test_an_abstention_without_a_reason_writes_nothing(files):
+    cases = sample_cases() + [make_case("CLM-3001", abstencion=True)]
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(ValueError, match="CLM-3001"):
+        particionar.main()
+    assert not files[1].exists()
+
+
+def test_a_repeated_claim_id_writes_nothing(files):
+    cases = sample_cases() + [make_case("CLM-1001")]
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(AssertionError):
+        particionar.main()
+    assert not files[1].exists()
+
+
+def test_the_file_is_utf8_with_lf_and_one_final_newline(files):
+    cases = regression_cases() + [
+        make_case("CLM-3001", abstencion=True, motivo="p\u00f3liza-vencida")
+    ]
+    partition(files, cases)
+    raw = files[1].read_bytes()
+    assert "p\u00f3liza-vencida".encode("utf-8") in raw
+    assert b"\\u" not in raw
+    assert b"\r" not in raw
+    assert raw.endswith(b"}\n")
+
+
+# --- Reparto oficial, solo lectura ---------------------------------------
+
+
+def test_the_official_partition_is_consistent_with_the_rules():
+    official = json.loads(OFFICIAL_PARTITION.read_text(encoding="utf-8"))
+    groups = list(official["casos"].values())
+    for name in ("desarrollo", "evaluacion", "regresion"):
+        assert official["recuentos"][name] == groups.count(name)
+    apart = [i for i, g in official["casos"].items() if g == "regresion"]
+    assert apart == sorted(particionar.REGRESION)
+    for detail in official["estratos"].values():
+        development = particionar.n_desarrollo(detail["n"])
+        assert detail["desarrollo"] == development
+        assert detail["evaluacion"] == detail["n"] - development
+
+
+def test_the_official_data_give_the_official_partition(tmp_path, monkeypatch):
+    salida = tmp_path / "particion.json"
+    monkeypatch.setattr(particionar, "ENTRADA", OFFICIAL_DATA)
+    monkeypatch.setattr(particionar, "SALIDA", salida)
+    particionar.main()
+    assert salida.read_text(encoding="utf-8") == (
+        OFFICIAL_PARTITION.read_text(encoding="utf-8")
+    )
