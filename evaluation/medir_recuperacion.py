@@ -51,7 +51,7 @@ def cargar_json(ruta):
     try:
         with open(ruta, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise MedicionError(f"No se puede leer {ruta}: {error}") from error
 
 

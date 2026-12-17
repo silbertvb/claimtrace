@@ -81,6 +81,15 @@ def test_load_json_converts_invalid_json(tmp_path, content):
     assert isinstance(info.value.__cause__, json.JSONDecodeError)
 
 
+def test_load_json_converts_a_file_that_is_not_utf8(tmp_path):
+    path = tmp_path / "datos.json"
+    path.write_bytes('{"texto": "p\u00f3liza"}'.encode("latin-1"))
+    with pytest.raises(medir.MedicionError) as info:
+        medir.cargar_json(path)
+    assert str(path) in str(info.value)
+    assert isinstance(info.value.__cause__, UnicodeDecodeError)
+
+
 def test_load_data_returns_cases_policies_and_split_in_order(
     tmp_path, monkeypatch
 ):
