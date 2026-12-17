@@ -1,0 +1,265 @@
+"""Pruebas de la carga y la validacion de casos de medir_recuperacion.py.
+
+Sin red. Los archivos se escriben solo en carpetas temporales.
+"""
+
+import json
+
+import pytest
+
+import medir_recuperacion as medir
+
+
+def make_case(claim_id="CLM-1", **changes):
+    """Caso valido sin abstencion; `changes` sustituye campos."""
+    case = {
+        "claim_id": claim_id,
+        "policy_id": "POL-H",
+        "texto": "se rompio una tuberia",
+        "clausulas_esperadas": ["VRG-1"],
+        "esperado_abstencion": False,
+        "motivo_abstencion": None,
+        "destino_esperado": "tramitacion",
+    }
+    case.update(changes)
+    return case
+
+
+POLICIES = [
+    {"policy_id": "POL-H", "ramo": "hogar"},
+    {"policy_id": "POL-A", "ramo": "auto"},
+]
+RAMOS = {"POL-H": "hogar", "POL-A": "auto"}
+
+
+def make_split(groups, strata):
+    """particion.json minimo: grupos por caso y recuento por estrato."""
+    return {
+        "casos": groups,
+        "estratos": {name: {"n": n} for name, n in strata.items()},
+    }
+
+
+def records(*strata):
+    return [{"estrato": name} for name in strata]
+
+
+# --- cargar_json y cargar_datos ------------------------------------------
+
+
+def test_load_json_reads_utf8(tmp_path):
+    path = tmp_path / "datos.json"
+    path.write_bytes('{"texto": "p\u00f3liza"}'.encode("utf-8"))
+    assert medir.cargar_json(path) == {"texto": "p\u00f3liza"}
+
+
+def test_load_json_converts_a_missing_file(tmp_path):
+    path = tmp_path / "no-existe.json"
+    with pytest.raises(medir.MedicionError) as info:
+        medir.cargar_json(path)
+    assert str(path) in str(info.value)
+    assert isinstance(info.value.__cause__, FileNotFoundError)
+
+
+def test_load_json_converts_a_generic_os_error(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("disco roto")
+
+    monkeypatch.setattr("builtins.open", fail)
+    with pytest.raises(medir.MedicionError) as info:
+        medir.cargar_json(tmp_path / "datos.json")
+    assert "disco roto" in str(info.value)
+
+
+@pytest.mark.parametrize("content", ["", "{no es json", "[1,"], ids=repr)
+def test_load_json_converts_invalid_json(tmp_path, content):
+    path = tmp_path / "datos.json"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(medir.MedicionError) as info:
+        medir.cargar_json(path)
+    assert str(path) in str(info.value)
+    assert isinstance(info.value.__cause__, json.JSONDecodeError)
+
+
+def test_load_data_returns_cases_policies_and_split_in_order(
+    tmp_path, monkeypatch
+):
+    for name in ("RECLAMACIONES", "POLIZAS", "PARTICION"):
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(name), encoding="utf-8")
+        monkeypatch.setattr(medir, name, path)
+    assert medir.cargar_datos() == ("RECLAMACIONES", "POLIZAS", "PARTICION")
+
+
+# --- ramo_por_poliza y ramo_del_caso -------------------------------------
+
+
+def test_ramo_by_policy_maps_each_policy_to_its_ramo():
+    assert medir.ramo_por_poliza(POLICIES) == RAMOS
+
+
+def test_ramo_by_policy_without_policies_is_empty():
+    assert medir.ramo_por_poliza([]) == {}
+
+
+def test_a_case_without_policy_has_no_ramo():
+    assert medir.ramo_del_caso(make_case(policy_id=None), RAMOS) is None
+
+
+@pytest.mark.parametrize("policy_id, ramo", sorted(RAMOS.items()))
+def test_a_case_gets_the_ramo_of_its_policy(policy_id, ramo):
+    case = make_case(policy_id=policy_id)
+    assert medir.ramo_del_caso(case, RAMOS) == ramo
+
+
+def test_a_case_with_an_unknown_policy_is_rejected():
+    with pytest.raises(ValueError) as info:
+        medir.ramo_del_caso(make_case(policy_id="POL-X"), RAMOS)
+    assert str(info.value) == "CLM-1: la poliza POL-X no existe"
+
+
+# --- estrato_del_caso ----------------------------------------------------
+
+
+def test_without_abstention_the_stratum_is_the_destination():
+    case = make_case(motivo_abstencion="fraude")
+    assert medir.estrato_del_caso(case) == "tramitacion"
+
+
+def test_with_abstention_the_stratum_is_the_reason():
+    case = make_case(esperado_abstencion=True, motivo_abstencion="fraude")
+    assert medir.estrato_del_caso(case) == "fraude"
+
+
+def test_an_abstention_without_reason_is_rejected():
+    case = make_case(esperado_abstencion=True)
+    with pytest.raises(ValueError) as info:
+        medir.estrato_del_caso(case)
+    assert str(info.value) == "CLM-1: abstencion sin motivo"
+
+
+# --- comprobar_estratos --------------------------------------------------
+
+
+def test_matching_strata_give_no_problems():
+    groups = {
+        "desarrollo": records("a", "b"),
+        "evaluacion": records("a"),
+        "regresion": [],
+    }
+    split = make_split({}, {"a": 2, "b": 1})
+    assert medir.comprobar_estratos(groups, split) == []
+
+
+@pytest.mark.parametrize(
+    "strata",
+    [{"a": 3}, {"a": 1}, {"a": 2, "b": 1}, {"b": 2}, {}],
+    ids=["less than declared", "more than declared", "missing stratum",
+         "other name", "nothing declared"],
+)
+def test_different_strata_give_one_problem(strata):
+    groups = {
+        "desarrollo": records("a"),
+        "evaluacion": records("a"),
+        "regresion": [],
+    }
+    assert medir.comprobar_estratos(groups, make_split({}, strata)) == [
+        "los estratos no coinciden con los de particion.json"
+    ]
+
+
+def test_regression_cases_do_not_count_in_the_strata():
+    groups = {
+        "desarrollo": records("a"),
+        "evaluacion": [],
+        "regresion": records("a", "b"),
+    }
+    split = make_split({}, {"a": 1})
+    assert medir.comprobar_estratos(groups, split) == []
+
+
+# --- validar_casos -------------------------------------------------------
+
+
+def test_valid_cases_are_grouped_as_base_records():
+    cases = [
+        make_case("CLM-1"),
+        make_case("CLM-2", policy_id="POL-A", texto="golpe"),
+        make_case(
+            "CLM-3", policy_id=None, clausulas_esperadas=[],
+            esperado_abstencion=True, motivo_abstencion="sin-poliza",
+        ),
+    ]
+    split = make_split(
+        {"CLM-1": "desarrollo", "CLM-2": "evaluacion", "CLM-3": "regresion"},
+        {"tramitacion": 2},
+    )
+    assert medir.validar_casos(cases, POLICIES, split) == {
+        "desarrollo": [{
+            "claim_id": "CLM-1", "ramo": "hogar", "estrato": "tramitacion",
+            "consulta": "se rompio una tuberia", "esperadas": ["VRG-1"],
+        }],
+        "evaluacion": [{
+            "claim_id": "CLM-2", "ramo": "auto", "estrato": "tramitacion",
+            "consulta": "golpe", "esperadas": ["VRG-1"],
+        }],
+        "regresion": [{
+            "claim_id": "CLM-3", "ramo": None, "estrato": "sin-poliza",
+            "consulta": "se rompio una tuberia", "esperadas": [],
+        }],
+    }
+
+
+@pytest.mark.parametrize(
+    "groups", [{}, {"CLM-1": "otro"}, {"CLM-1": None}], ids=repr
+)
+def test_a_case_without_a_valid_group_is_rejected(groups):
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, make_split(groups, {}))
+    assert str(info.value) == (
+        "CLM-1: no tiene grupo valido en particion.json"
+    )
+
+
+def test_an_invalid_group_skips_the_other_checks_of_that_case():
+    case = make_case(policy_id="POL-X")
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, make_split({}, {}))
+    assert "POL-X" not in str(info.value)
+
+
+def test_all_the_problems_come_in_one_error():
+    cases = [
+        make_case("CLM-1"),
+        make_case("CLM-2", policy_id="POL-X"),
+        make_case("CLM-3", esperado_abstencion=True),
+    ]
+    split = make_split(
+        {"CLM-2": "desarrollo", "CLM-3": "evaluacion"}, {}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    assert str(info.value) == (
+        "CLM-1: no tiene grupo valido en particion.json; "
+        "CLM-2: la poliza POL-X no existe; "
+        "CLM-3: abstencion sin motivo"
+    )
+
+
+def test_strata_that_do_not_match_are_rejected():
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 2})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, split)
+    assert str(info.value) == (
+        "los estratos no coinciden con los de particion.json"
+    )
+
+
+def test_strata_are_not_checked_when_a_case_has_problems():
+    cases = [make_case("CLM-1"), make_case("CLM-2", policy_id="POL-X")]
+    split = make_split(
+        {"CLM-1": "desarrollo", "CLM-2": "desarrollo"}, {"tramitacion": 99}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    assert str(info.value) == "CLM-2: la poliza POL-X no existe"
