@@ -140,14 +140,34 @@ def problemas_en_polizas(polizas):
     return problemas
 
 
+def problemas_en_particion(particion):
+    """Devuelve los problemas de forma de particion.json."""
+    problemas = []
+    for campo in ("casos", "estratos"):
+        if not isinstance(particion.get(campo), dict):
+            problemas.append(
+                f"particion.json: falta {campo} o no es un objeto"
+            )
+    estratos = particion.get("estratos")
+    if isinstance(estratos, dict):
+        for nombre, detalle in estratos.items():
+            if not isinstance(detalle, dict) or "n" not in detalle:
+                problemas.append(
+                    f"particion.json: el estrato {nombre} no tiene n"
+                )
+    return problemas
+
+
 def validar_casos(casos, polizas, particion):
     """Valida todos los casos antes de hacer ninguna peticion.
 
     Devuelve un diccionario grupo -> lista de registros base (claim_id,
     ramo, estrato, consulta y esperadas). Si hay problemas lanza una sola
-    MedicionError que los lista todos.
+    MedicionError: con los de polizas y particion.json o, si esos
+    archivos estan bien, con los de todos los casos.
     """
     problemas = problemas_en_polizas(polizas)
+    problemas += problemas_en_particion(particion)
     if problemas:
         raise MedicionError("; ".join(problemas))
     ramos = ramo_por_poliza(polizas)

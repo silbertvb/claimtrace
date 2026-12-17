@@ -367,3 +367,39 @@ def test_all_the_policy_problems_come_in_one_error():
 def test_a_policy_with_an_empty_ramo_is_rejected(ramo):
     policies = [{"policy_id": "POL-H", "ramo": ramo}]
     assert validate_with_policies(policies) == "POL-H: ramo vacio"
+
+
+# --- validar_casos: particion.json incompleto ----------------------------
+
+
+@pytest.mark.parametrize(
+    "split, message",
+    [
+        ({"estratos": {}}, "falta casos o no es un objeto"),
+        ({"casos": {"CLM-1": "desarrollo"}},
+         "falta estratos o no es un objeto"),
+        ({"casos": None, "estratos": {}}, "falta casos o no es un objeto"),
+        ({"casos": {"CLM-1": "desarrollo"}, "estratos": []},
+         "falta estratos o no es un objeto"),
+        ({"casos": {"CLM-1": "desarrollo"},
+          "estratos": {"tramitacion": {}}},
+         "el estrato tramitacion no tiene n"),
+        ({"casos": {"CLM-1": "desarrollo"}, "estratos": {"tramitacion": 1}},
+         "el estrato tramitacion no tiene n"),
+    ],
+    ids=["no casos", "no estratos", "casos null", "estratos is a list",
+         "stratum without n", "stratum is a number"],
+)
+def test_an_incomplete_split_is_rejected(split, message):
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, split)
+    assert str(info.value) == f"particion.json: {message}"
+
+
+def test_all_the_split_problems_come_in_one_error():
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, {})
+    assert str(info.value) == (
+        "particion.json: falta casos o no es un objeto; "
+        "particion.json: falta estratos o no es un objeto"
+    )
