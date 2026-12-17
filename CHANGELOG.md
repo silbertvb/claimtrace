@@ -2,6 +2,25 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-17 · Bloque 4: Paso 17, validación de los datos de la herramienta de medida
+
+### Añadido
+- 60 pruebas nuevas, hasta 499 en la suite: 31 de la carga y la validación de casos (`bf6c7ed`) y 29 que acompañan a los arreglos de abajo, cada una vista en rojo antes de corregir el código.
+- Las 31 pruebas de carga y validación fijan el comportamiento que ya había; se comprobó que detectan fallos estropeando el código a propósito (JSON inválido, ramo de la póliza, póliza inexistente, abstención, casos de regresión y errores pisados) y restaurándolo con `git restore` tras cada rotura.
+
+### Cambiado
+- Un archivo de datos de la herramienta de medida que no está en UTF-8 acaba en `MedicionError`, con la ruta en el mensaje; antes escapaba como `UnicodeDecodeError` (`60101a9`).
+- Un `clausulas.json` que no está en UTF-8 acaba en `ErrorClausulas`, nombrando el archivo; era el mismo fallo en la carga del corpus de cláusulas (`312200b`).
+- Un caso de evaluación al que le falta un campo se rechaza diciendo qué caso y qué campo, en lugar de romper con `KeyError`, y una abstención con motivo vacío o de solo espacios deja de aceptarse; abstenerse con motivo sigue siendo válido (`002c0a8`).
+- `particionar.py` aplica la misma regla y rechaza un motivo de abstención vacío o de solo espacios; el reparto oficial no cambia (`59c07fd`).
+- Una póliza sin `policy_id` o sin `ramo`, o con el ramo en `null`, vacío o de solo espacios, se rechaza antes de medir; un ramo `null` se aceptaba sin aviso (`f09d076`).
+- Un `particion.json` sin `casos`, sin `estratos` o con un estrato sin `n` se rechaza nombrando la sección o el estrato, en lugar de romper con `KeyError`, `AttributeError` o `TypeError` (`2d65cb8`).
+- Dos pólizas con el mismo `policy_id` se rechazan; antes la última pisaba a la anterior y un caso podía medirse con el filtro de otro ramo sin ningún aviso (`7dc007d`).
+
+### Decisiones
+- D17.38 = A: la validación comprueba los campos obligatorios de los tres orígenes (casos, pólizas y partición), un commit por origen; se descartó capturar `KeyError` en bloque, que haría pasar un error de programación por un dato inválido.
+- Aplazados a la siguiente jornada, con la prueba en rojo y el arreglo pendientes: N17.4-n (un ramo mal escrito pasa la validación) y N17.4-o (una partición que no es un objeto, o un elemento `null` en la lista de casos o de pólizas, seguiría escapando sin convertir).
+
 ## 2026-12-16 · Bloque 4: Paso 17, pruebas de la herramienta de medida (reparto y recall)
 
 ### Añadido
