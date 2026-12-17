@@ -87,7 +87,8 @@ def estrato_del_caso(caso):
     Misma regla que estrato() en evaluation/particionar.py.
     """
     if caso["esperado_abstencion"]:
-        if caso["motivo_abstencion"] is None:
+        motivo = caso["motivo_abstencion"]
+        if not isinstance(motivo, str) or not motivo.strip():
             raise ValueError(f"{caso['claim_id']}: abstencion sin motivo")
         return caso["motivo_abstencion"]
     return caso["destino_esperado"]
@@ -110,6 +111,20 @@ def comprobar_estratos(por_grupo, particion):
     return []
 
 
+def campos_que_faltan(caso):
+    """Campos obligatorios que no estan en el caso, en orden fijo."""
+    campos = [
+        "claim_id", "policy_id", "texto", "clausulas_esperadas",
+        "esperado_abstencion",
+    ]
+    if "esperado_abstencion" in caso:
+        if caso["esperado_abstencion"]:
+            campos.append("motivo_abstencion")
+        else:
+            campos.append("destino_esperado")
+    return [campo for campo in campos if campo not in caso]
+
+
 def validar_casos(casos, polizas, particion):
     """Valida todos los casos antes de hacer ninguna peticion.
 
@@ -120,7 +135,12 @@ def validar_casos(casos, polizas, particion):
     ramos = ramo_por_poliza(polizas)
     por_grupo = {grupo: [] for grupo in GRUPOS}
     problemas = []
-    for caso in casos:
+    for posicion, caso in enumerate(casos, start=1):
+        faltan = campos_que_faltan(caso)
+        if faltan:
+            nombre = caso.get("claim_id", f"caso {posicion}")
+            problemas.append(f"{nombre}: faltan campos: {', '.join(faltan)}")
+            continue
         claim_id = caso["claim_id"]
         grupo = particion["casos"].get(claim_id)
         if grupo not in por_grupo:

@@ -272,3 +272,60 @@ def test_strata_are_not_checked_when_a_case_has_problems():
     with pytest.raises(medir.MedicionError) as info:
         medir.validar_casos(cases, POLICIES, split)
     assert str(info.value) == "CLM-2: la poliza POL-X no existe"
+
+
+# --- validar_casos: campos que faltan y motivo vacio ---------------------
+
+
+@pytest.mark.parametrize(
+    "field, changes",
+    [
+        ("policy_id", {}),
+        ("texto", {}),
+        ("clausulas_esperadas", {}),
+        ("esperado_abstencion", {}),
+        ("destino_esperado", {}),
+        ("motivo_abstencion", {"esperado_abstencion": True}),
+    ],
+    ids=["policy_id", "texto", "clausulas_esperadas", "esperado_abstencion",
+         "destino_esperado", "motivo_abstencion"],
+)
+def test_a_case_with_a_missing_field_is_rejected(field, changes):
+    case = make_case(**changes)
+    del case[field]
+    split = make_split({"CLM-1": "desarrollo"}, {})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, split)
+    assert str(info.value) == f"CLM-1: faltan campos: {field}"
+
+
+def test_a_case_without_claim_id_is_named_by_its_position():
+    case = make_case("CLM-2")
+    del case["claim_id"]
+    split = make_split({"CLM-1": "desarrollo"}, {})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case(), case], POLICIES, split)
+    assert str(info.value) == "caso 2: faltan campos: claim_id"
+
+
+def test_missing_fields_come_with_the_other_problems():
+    incomplete = make_case("CLM-1")
+    del incomplete["texto"]
+    del incomplete["clausulas_esperadas"]
+    cases = [incomplete, make_case("CLM-2", policy_id="POL-X")]
+    split = make_split({"CLM-1": "desarrollo", "CLM-2": "desarrollo"}, {})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    assert str(info.value) == (
+        "CLM-1: faltan campos: texto, clausulas_esperadas; "
+        "CLM-2: la poliza POL-X no existe"
+    )
+
+
+@pytest.mark.parametrize("motive", ["", "   "], ids=["empty", "only spaces"])
+def test_an_abstention_with_an_empty_motive_is_rejected(motive):
+    case = make_case(esperado_abstencion=True, motivo_abstencion=motive)
+    split = make_split({"CLM-1": "desarrollo"}, {motive: 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, split)
+    assert str(info.value) == "CLM-1: abstencion sin motivo"
