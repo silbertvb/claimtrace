@@ -93,6 +93,13 @@ def test_an_abstention_without_a_reason_is_an_error():
         particionar.estrato(case)
 
 
+@pytest.mark.parametrize("motive", ["", "   "], ids=["empty", "only spaces"])
+def test_an_abstention_with_an_empty_reason_is_an_error(motive):
+    case = make_case("CLM-9", abstencion=True, motivo=motive)
+    with pytest.raises(ValueError, match="CLM-9: abstencion sin motivo"):
+        particionar.estrato(case)
+
+
 def test_a_case_without_abstention_goes_to_its_destination():
     case = make_case("CLM-1", destino="triage", motivo="ignorado")
     assert particionar.estrato(case) == "triage"

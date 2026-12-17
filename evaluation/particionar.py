@@ -29,7 +29,8 @@ REGRESION = ("CLM-0011", "CLM-0012", "CLM-0013", "CLM-0016")
 def estrato(caso):
     """Devuelve el estrato de un caso: motivo de abstencion o destino."""
     if caso["esperado_abstencion"]:
-        if caso["motivo_abstencion"] is None:
+        motivo = caso["motivo_abstencion"]
+        if not isinstance(motivo, str) or not motivo.strip():
             raise ValueError(f"{caso['claim_id']}: abstencion sin motivo")
         return caso["motivo_abstencion"]
     return caso["destino_esperado"]
