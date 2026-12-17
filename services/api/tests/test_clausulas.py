@@ -137,6 +137,15 @@ def test_un_json_roto_da_error(tmp_path):
     assert isinstance(info.value.__cause__, json.JSONDecodeError)
 
 
+def test_un_archivo_que_no_es_utf8_da_error(tmp_path):
+    contenido = '[{"titulo": "p\u00f3liza"}]'.encode("latin-1")
+    (tmp_path / NOMBRE_ARCHIVO).write_bytes(contenido)
+    with pytest.raises(ErrorClausulas) as info:
+        cargar_clausulas(tmp_path)
+    assert NOMBRE_ARCHIVO in str(info.value)
+    assert isinstance(info.value.__cause__, UnicodeDecodeError)
+
+
 def test_el_archivo_se_lee_como_utf8(tmp_path):
     titulo = "Da\u00f1os por agua"
     escribir(tmp_path, [datos_clausula(1, titulo=titulo)])

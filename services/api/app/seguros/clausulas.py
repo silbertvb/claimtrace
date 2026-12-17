@@ -141,7 +141,7 @@ def cargar_clausulas(directorio: Path) -> list[Clausula]:
         # utf-8 explicito: el valor por defecto en Windows depende de la
         # configuracion regional y el archivo es UTF-8 sin BOM.
         datos = json.loads(ruta.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         # Un solo tipo de error para quien llama (precedente: ErrorEmbeddings).
         raise ErrorClausulas(
             f"no se pudo leer {ruta.name}: {error}"
