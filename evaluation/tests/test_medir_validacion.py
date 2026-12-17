@@ -329,3 +329,41 @@ def test_an_abstention_with_an_empty_motive_is_rejected(motive):
     with pytest.raises(medir.MedicionError) as info:
         medir.validar_casos([case], POLICIES, split)
     assert str(info.value) == "CLM-1: abstencion sin motivo"
+
+
+# --- validar_casos: polizas incompletas ----------------------------------
+
+
+def validate_with_policies(policies):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    return str(info.value)
+
+
+def test_a_policy_without_ramo_is_rejected():
+    policies = [{"policy_id": "POL-H"}]
+    assert validate_with_policies(policies) == "POL-H: faltan campos: ramo"
+
+
+def test_a_policy_without_policy_id_is_named_by_its_position():
+    policies = [POLICIES[0], {"ramo": "auto"}]
+    assert validate_with_policies(policies) == (
+        "poliza 2: faltan campos: policy_id"
+    )
+
+
+def test_all_the_policy_problems_come_in_one_error():
+    policies = [{"policy_id": "POL-H"}, {}]
+    assert validate_with_policies(policies) == (
+        "POL-H: faltan campos: ramo; "
+        "poliza 2: faltan campos: policy_id, ramo"
+    )
+
+
+@pytest.mark.parametrize(
+    "ramo", [None, "", "   "], ids=["null", "empty", "only spaces"]
+)
+def test_a_policy_with_an_empty_ramo_is_rejected(ramo):
+    policies = [{"policy_id": "POL-H", "ramo": ramo}]
+    assert validate_with_policies(policies) == "POL-H: ramo vacio"

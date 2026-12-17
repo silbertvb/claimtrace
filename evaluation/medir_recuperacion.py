@@ -125,6 +125,21 @@ def campos_que_faltan(caso):
     return [campo for campo in campos if campo not in caso]
 
 
+def problemas_en_polizas(polizas):
+    """Devuelve los problemas de las polizas: campos ausentes o sin ramo."""
+    problemas = []
+    for posicion, poliza in enumerate(polizas, start=1):
+        nombre = poliza.get("policy_id", f"poliza {posicion}")
+        faltan = [c for c in ("policy_id", "ramo") if c not in poliza]
+        if faltan:
+            problemas.append(f"{nombre}: faltan campos: {', '.join(faltan)}")
+            continue
+        ramo = poliza["ramo"]
+        if not isinstance(ramo, str) or not ramo.strip():
+            problemas.append(f"{nombre}: ramo vacio")
+    return problemas
+
+
 def validar_casos(casos, polizas, particion):
     """Valida todos los casos antes de hacer ninguna peticion.
 
@@ -132,6 +147,9 @@ def validar_casos(casos, polizas, particion):
     ramo, estrato, consulta y esperadas). Si hay problemas lanza una sola
     MedicionError que los lista todos.
     """
+    problemas = problemas_en_polizas(polizas)
+    if problemas:
+        raise MedicionError("; ".join(problemas))
     ramos = ramo_por_poliza(polizas)
     por_grupo = {grupo: [] for grupo in GRUPOS}
     problemas = []
