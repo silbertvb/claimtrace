@@ -128,12 +128,16 @@ def campos_que_faltan(caso):
 def problemas_en_polizas(polizas):
     """Devuelve los problemas de las polizas: campos ausentes o sin ramo."""
     problemas = []
+    vistos = set()
     for posicion, poliza in enumerate(polizas, start=1):
         nombre = poliza.get("policy_id", f"poliza {posicion}")
         faltan = [c for c in ("policy_id", "ramo") if c not in poliza]
         if faltan:
             problemas.append(f"{nombre}: faltan campos: {', '.join(faltan)}")
             continue
+        if nombre in vistos:
+            problemas.append(f"{nombre}: policy_id repetido")
+        vistos.add(nombre)
         ramo = poliza["ramo"]
         if not isinstance(ramo, str) or not ramo.strip():
             problemas.append(f"{nombre}: ramo vacio")

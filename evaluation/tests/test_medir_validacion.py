@@ -403,3 +403,11 @@ def test_all_the_split_problems_come_in_one_error():
         "particion.json: falta casos o no es un objeto; "
         "particion.json: falta estratos o no es un objeto"
     )
+
+
+@pytest.mark.parametrize(
+    "ramo", ["auto", "hogar"], ids=["other ramo", "same ramo"]
+)
+def test_a_repeated_policy_id_is_rejected(ramo):
+    policies = [POLICIES[0], {"policy_id": "POL-H", "ramo": ramo}]
+    assert validate_with_policies(policies) == "POL-H: policy_id repetido"
