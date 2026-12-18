@@ -247,7 +247,7 @@ def validar_casos(casos, polizas, particion):
             )
             continue
         grupo = particion["casos"].get(claim_id)
-        if grupo not in por_grupo:
+        if not isinstance(grupo, str) or grupo not in por_grupo:
             problemas.append(
                 f"{claim_id}: no tiene grupo valido en particion.json"
             )

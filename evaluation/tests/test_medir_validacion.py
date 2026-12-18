@@ -684,3 +684,30 @@ def test_a_ramo_without_a_certain_cause_names_none(ramo):
 def test_the_official_policies_use_only_valid_ramos():
     policies = medir.cargar_json(medir.POLIZAS)
     assert medir.problemas_en_polizas(policies) == []
+
+
+# --- grupo de cada caso en particion.json --------------------------------
+
+
+@pytest.mark.parametrize(
+    "group", [[], ["desarrollo"], {}, {"a": 1}, 5, None], ids=repr
+)
+def test_a_group_that_is_not_a_text_is_rejected_without_crashing(group):
+    split = make_split({"CLM-1": group}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, split)
+    assert "CLM-1: no tiene grupo valido en particion.json" in str(
+        info.value
+    )
+
+
+def test_a_group_that_is_not_a_text_is_reported_with_the_others():
+    cases = [make_case(), make_case("CLM-2", policy_id="POL-X")]
+    split = make_split(
+        {"CLM-1": [], "CLM-2": "desarrollo"}, {"tramitacion": 1}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    message = str(info.value)
+    assert "CLM-1: no tiene grupo valido en particion.json" in message
+    assert "CLM-2: la poliza POL-X no existe" in message
