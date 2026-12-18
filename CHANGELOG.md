@@ -2,6 +2,29 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-18 · Bloque 4: Paso 17, forma y tipos de los datos de la herramienta de medida
+
+### Añadido
+- 83 pruebas nuevas, hasta 582 en la suite, repartidas en los ocho commits del día. Las que acompañan a un arreglo se vieron fallar en el repo antes de corregir el código, salvo las que fijan un comportamiento que ya existía (los grupos `5` y `null`, las listas vacías de casos y de pólizas y los datos oficiales), que pasan desde el primer momento.
+- Una prueba que fija que una lista de casos vacía, `[]`, es una forma válida de `reclamaciones.json` (`f8ccbf6`). Pasa desde el primer momento; se comprobó que detecta un cambio estropeando el código a propósito (`if not casos:`) y restaurándolo con `git restore`.
+- Una prueba que comprueba que las 24 pólizas oficiales (12 de `hogar` y 12 de `auto`) cumplen la regla del ramo, para que la copia de la constante de `evaluation/` no se separe de los datos (`1b39b5c`).
+
+### Cambiado
+- Un `reclamaciones.json` que no es una lista, o con un elemento que no es un objeto, se rechaza con `MedicionError` y la posición del caso, en lugar de escapar con un error de Python (`d0dea86`).
+- Lo mismo para `polizas.json` (`0d0c2d1`) y para un `particion.json` cuya raíz no es un objeto (`828d356`).
+- Un ramo de póliza que no es exactamente `hogar` o `auto` se rechaza antes de medir, con el valor recibido, la lista válida y, cuando la causa es segura, la causa: espacios sobrantes, mayúsculas, o `comun`, que vale para cláusulas pero no para pólizas. Antes la petición llegaba a `/retrieve` y volvía un 422 en plena medición (`1b39b5c`).
+- Un `policy_id` de póliza que no es un texto no vacío se rechaza; con una lista o un objeto rompía con `TypeError`, y un número, `null` o un texto vacío se aceptaban sin aviso (`d437234`).
+- En los casos, un `claim_id` o un `destino_esperado` que no son un texto no vacío, y un `policy_id` que no es un texto no vacío ni `null`, se rechazan nombrando el campo. Antes, las listas y los objetos rompían con `TypeError` y el resto se rechazaba culpando a otra cosa («no tiene grupo valido», «la poliza no existe», «los estratos no coinciden») (`55abde5`).
+- El grupo de un caso en `particion.json` que es una lista o un objeto ya no rompe con `TypeError`: da el mismo mensaje de siempre, «no tiene grupo valido» (`41f8ee4`).
+- Con los datos oficiales no cambia nada: la herramienta valida 33 casos, 20 de desarrollo, 9 de evaluación y 4 de regresión, antes y después de los arreglos de los casos y de la partición; la prueba de las pólizas oficiales cubre el del `policy_id`.
+
+### Decisiones
+- D17.39 = B: la forma de los tres archivos se comprueba con su raíz y sus elementos, con un commit por origen y sin tocar los tipos de los campos.
+- D17.40 = B: el ramo de una póliza se valida contra una constante propia de `evaluation/`, con coincidencia exacta y un `MedicionError` antes de medir; la herramienta no importa nada de `app/` (ADR-004).
+- D17.41 = B: se cubren los cinco puntos que rompen con `TypeError` por usar una lista o un objeto como clave, uno por commit de origen; el resto de tipos se aplaza.
+- Aplazados a la siguiente jornada: cero casos en un grupo (una ejecución oficial de evaluación sin casos escribiría un archivo vacío y gastaría la única ejecución permitida; es lo que se deduce de leer el código, sin reproducirlo), los tipos de `esperado_abstencion`, `texto` y `clausulas_esperadas`, y las pruebas de `parsear_argumentos` y `comprobar_evaluacion_unica`, que hoy no tienen ninguna.
+- Cerrados los dos aplazados de ayer: N17.4-n (ramo mal escrito) y N17.4-o (raíz y elementos de los tres archivos).
+
 ## 2026-12-17 · Bloque 4: Paso 17, validación de los datos de la herramienta de medida
 
 ### Añadido
