@@ -174,10 +174,15 @@ def validar_casos(casos, polizas, particion):
     problemas += problemas_en_particion(particion)
     if problemas:
         raise MedicionError("; ".join(problemas))
+    if not isinstance(casos, list):
+        raise MedicionError("reclamaciones.json: no es una lista")
     ramos = ramo_por_poliza(polizas)
     por_grupo = {grupo: [] for grupo in GRUPOS}
     problemas = []
     for posicion, caso in enumerate(casos, start=1):
+        if not isinstance(caso, dict):
+            problemas.append(f"caso {posicion}: no es un objeto")
+            continue
         faltan = campos_que_faltan(caso)
         if faltan:
             nombre = caso.get("claim_id", f"caso {posicion}")

@@ -411,3 +411,33 @@ def test_all_the_split_problems_come_in_one_error():
 def test_a_repeated_policy_id_is_rejected(ramo):
     policies = [POLICIES[0], {"policy_id": "POL-H", "ramo": ramo}]
     assert validate_with_policies(policies) == "POL-H: policy_id repetido"
+
+
+# --- forma de reclamaciones.json -----------------------------------------
+
+
+@pytest.mark.parametrize("element", [None, 5, "x", []], ids=repr)
+def test_a_case_that_is_not_an_object_is_rejected(element):
+    cases = [make_case(), element]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    assert "caso 2: no es un objeto" in str(info.value)
+
+
+def test_a_case_that_is_not_an_object_is_reported_with_the_others():
+    cases = [None, {"claim_id": "CLM-9"}]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    message = str(info.value)
+    assert "caso 1: no es un objeto" in message
+    assert "CLM-9: faltan campos" in message
+
+
+@pytest.mark.parametrize("root", [None, {}, {"a": 1}, "abc", 5], ids=repr)
+def test_cases_that_are_not_a_list_are_rejected(root):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(root, POLICIES, split)
+    assert "reclamaciones.json: no es una lista" in str(info.value)
