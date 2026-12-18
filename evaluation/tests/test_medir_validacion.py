@@ -489,3 +489,30 @@ def test_an_empty_list_of_policies_is_a_valid_shape():
     message = str(info.value)
     assert "CLM-1: la poliza POL-H no existe" in message
     assert "no es una lista" not in message
+
+
+# --- forma de particion.json ---------------------------------------------
+
+
+@pytest.mark.parametrize("root", [None, [], "x", 5], ids=repr)
+def test_a_split_that_is_not_an_object_is_rejected(root):
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, root)
+    assert "particion.json: no es un objeto" in str(info.value)
+
+
+def test_a_split_that_is_not_an_object_is_reported_with_the_policies():
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], [None], [])
+    message = str(info.value)
+    assert "poliza 1: no es un objeto" in message
+    assert "particion.json: no es un objeto" in message
+
+
+def test_an_empty_split_object_is_reported_by_its_missing_fields():
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], POLICIES, {})
+    message = str(info.value)
+    assert "falta casos" in message
+    assert "falta estratos" in message
+    assert "particion.json: no es un objeto" not in message

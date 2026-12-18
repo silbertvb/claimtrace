@@ -151,6 +151,8 @@ def problemas_en_polizas(polizas):
 
 def problemas_en_particion(particion):
     """Devuelve los problemas de forma de particion.json."""
+    if not isinstance(particion, dict):
+        return ["particion.json: no es un objeto"]
     problemas = []
     for campo in ("casos", "estratos"):
         if not isinstance(particion.get(campo), dict):
