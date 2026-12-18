@@ -127,9 +127,14 @@ def campos_que_faltan(caso):
 
 def problemas_en_polizas(polizas):
     """Devuelve los problemas de las polizas: campos ausentes o sin ramo."""
+    if not isinstance(polizas, list):
+        return ["polizas.json: no es una lista"]
     problemas = []
     vistos = set()
     for posicion, poliza in enumerate(polizas, start=1):
+        if not isinstance(poliza, dict):
+            problemas.append(f"poliza {posicion}: no es un objeto")
+            continue
         nombre = poliza.get("policy_id", f"poliza {posicion}")
         faltan = [c for c in ("policy_id", "ramo") if c not in poliza]
         if faltan:
