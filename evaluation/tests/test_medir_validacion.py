@@ -518,6 +518,31 @@ def test_an_empty_split_object_is_reported_by_its_missing_fields():
     assert "particion.json: no es un objeto" not in message
 
 
+@pytest.mark.parametrize(
+    "policy_id",
+    [[], ["POL-H"], {}, {"a": 1}, 5, None, "", "  "],
+    ids=repr,
+)
+def test_a_policy_whose_policy_id_is_not_a_text_is_rejected(policy_id):
+    policies = [POLICIES[0], {"policy_id": policy_id, "ramo": "auto"}]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    assert "poliza 2: policy_id debe ser un texto no vacio" in str(
+        info.value
+    )
+
+
+def test_a_policy_id_that_is_not_a_text_is_reported_with_the_others():
+    policies = [{"policy_id": [], "ramo": "auto"}, {"policy_id": "POL-X"}]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    message = str(info.value)
+    assert "poliza 1: policy_id debe ser un texto no vacio" in message
+    assert "POL-X: faltan campos: ramo" in message
+
+
 # --- ramo de las polizas -------------------------------------------------
 
 

@@ -145,8 +145,9 @@ def motivo_ramo_no_valido(ramo):
 def problemas_en_polizas(polizas):
     """Devuelve los problemas de las polizas.
 
-    Forma (lista de objetos), campos ausentes, policy_id repetido y
-    ramo vacio o que no es uno de RAMOS_POLIZA.
+    Forma (lista de objetos), campos ausentes, policy_id que no es un
+    texto o esta vacio, policy_id repetido y ramo vacio o que no es uno
+    de RAMOS_POLIZA.
     """
     if not isinstance(polizas, list):
         return ["polizas.json: no es una lista"]
@@ -160,6 +161,11 @@ def problemas_en_polizas(polizas):
         faltan = [c for c in ("policy_id", "ramo") if c not in poliza]
         if faltan:
             problemas.append(f"{nombre}: faltan campos: {', '.join(faltan)}")
+            continue
+        if not isinstance(nombre, str) or not nombre.strip():
+            problemas.append(
+                f"poliza {posicion}: policy_id debe ser un texto no vacio"
+            )
             continue
         if nombre in vistos:
             problemas.append(f"{nombre}: policy_id repetido")
