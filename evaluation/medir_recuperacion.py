@@ -41,6 +41,12 @@ URL_RETRIEVE = "http://127.0.0.1:8000/retrieve"
 TIMEOUT_S = 120  # tiempo maximo de espera por llamada HTTP, en segundos
 K_MAXIMO = 10  # maximo que admite /retrieve; se puede medir menos, pero no mas
 
+# Ramos que acepta /retrieve para una poliza. Copia de RAMOS_POLIZA del
+# servicio: esta herramienta no importa nada de app/ (ADR-004).
+# Debe seguir siendo una tupla: `in` compara cada elemento con ==. Con un
+# texto como "hogar auto" buscaria subcadenas y aceptaria "hog".
+RAMOS_POLIZA = ("hogar", "auto")
+
 
 class MedicionError(Exception):
     """Error de la herramienta de medida: datos o ejecucion no validos."""
@@ -125,8 +131,23 @@ def campos_que_faltan(caso):
     return [campo for campo in campos if campo not in caso]
 
 
+def motivo_ramo_no_valido(ramo):
+    """Explica por que se rechaza un ramo, o None. No decide si vale."""
+    if ramo.strip() in RAMOS_POLIZA:
+        return "tiene espacios al principio o al final"
+    if ramo.strip().lower() in RAMOS_POLIZA:
+        return "las mayusculas no coinciden"
+    if ramo.strip().lower() == "comun":
+        return "comun vale para clausulas, no para polizas"
+    return None
+
+
 def problemas_en_polizas(polizas):
-    """Devuelve los problemas de las polizas: campos ausentes o sin ramo."""
+    """Devuelve los problemas de las polizas.
+
+    Forma (lista de objetos), campos ausentes, policy_id repetido y
+    ramo vacio o que no es uno de RAMOS_POLIZA.
+    """
     if not isinstance(polizas, list):
         return ["polizas.json: no es una lista"]
     problemas = []
@@ -146,6 +167,13 @@ def problemas_en_polizas(polizas):
         ramo = poliza["ramo"]
         if not isinstance(ramo, str) or not ramo.strip():
             problemas.append(f"{nombre}: ramo vacio")
+        elif ramo not in RAMOS_POLIZA:
+            motivo = motivo_ramo_no_valido(ramo)
+            problemas.append(
+                f"{nombre}: ramo no valido {ramo!r}, debe ser "
+                f"exactamente uno de {', '.join(RAMOS_POLIZA)}"
+                + (f" ({motivo})" if motivo else "")
+            )
     return problemas
 
 

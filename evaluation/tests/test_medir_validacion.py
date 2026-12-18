@@ -516,3 +516,79 @@ def test_an_empty_split_object_is_reported_by_its_missing_fields():
     assert "falta casos" in message
     assert "falta estratos" in message
     assert "particion.json: no es un objeto" not in message
+
+
+# --- ramo de las polizas -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "ramo", ["hogr", "Hogar", " hogar", "moto", "comun"], ids=repr
+)
+def test_a_policy_with_a_ramo_that_is_not_valid_is_rejected(ramo):
+    policies = [POLICIES[0], {"policy_id": "POL-X", "ramo": ramo}]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    message = str(info.value)
+    assert "POL-X: ramo no valido" in message
+    assert "debe ser exactamente uno de hogar, auto" in message
+
+
+def test_every_policy_with_a_ramo_that_is_not_valid_is_reported():
+    policies = [
+        {"policy_id": "POL-X", "ramo": "hogr"},
+        {"policy_id": "POL-Y", "ramo": "moto"},
+    ]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    message = str(info.value)
+    assert "POL-X: ramo no valido" in message
+    assert "POL-Y: ramo no valido" in message
+
+
+@pytest.mark.parametrize(
+    "ramo, reason",
+    [
+        ("hogar ", "tiene espacios al principio o al final"),
+        (" auto", "tiene espacios al principio o al final"),
+        ("HOGAR", "las mayusculas no coinciden"),
+        ("Auto", "las mayusculas no coinciden"),
+        ("comun", "comun vale para clausulas, no para polizas"),
+        ("Comun ", "comun vale para clausulas, no para polizas"),
+    ],
+    ids=[
+        "trailing space", "leading space", "upper case", "capitalized",
+        "comun", "comun capitalized",
+    ],
+)
+def test_a_ramo_that_is_not_valid_names_its_cause_when_it_is_certain(
+    ramo, reason
+):
+    policies = [POLICIES[0], {"policy_id": "POL-X", "ramo": ramo}]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    assert str(info.value) == (
+        f"POL-X: ramo no valido {ramo!r}, "
+        f"debe ser exactamente uno de hogar, auto ({reason})"
+    )
+
+
+@pytest.mark.parametrize(
+    "ramo", ["hgar", "bicicleta"], ids=["typo", "unknown"]
+)
+def test_a_ramo_without_a_certain_cause_names_none(ramo):
+    policies = [POLICIES[0], {"policy_id": "POL-X", "ramo": ramo}]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case()], policies, split)
+    assert str(info.value) == (
+        f"POL-X: ramo no valido {ramo!r}, "
+        "debe ser exactamente uno de hogar, auto"
+    )
+
+
+def test_the_official_policies_use_only_valid_ramos():
+    policies = medir.cargar_json(medir.POLIZAS)
+    assert medir.problemas_en_polizas(policies) == []
