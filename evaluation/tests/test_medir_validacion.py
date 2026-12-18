@@ -452,6 +452,73 @@ def test_an_empty_list_of_cases_is_a_valid_shape():
     assert "no es una lista" not in message
 
 
+@pytest.mark.parametrize(
+    "claim_id",
+    [[], ["CLM-1"], {}, {"a": 1}, 5, None, "", "  "],
+    ids=repr,
+)
+def test_a_case_whose_claim_id_is_not_a_text_is_rejected(claim_id):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(
+            [make_case(claim_id=claim_id)], POLICIES, split
+        )
+    assert "caso 1: claim_id debe ser un texto no vacio" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "policy_id",
+    [[], ["POL-H"], {}, {"a": 1}, 5, "", "  "],
+    ids=repr,
+)
+def test_a_case_whose_policy_id_is_not_a_text_or_null_is_rejected(policy_id):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(
+            [make_case(policy_id=policy_id)], POLICIES, split
+        )
+    assert (
+        "CLM-1: policy_id debe ser un texto no vacio o null"
+        in str(info.value)
+    )
+
+
+@pytest.mark.parametrize(
+    "destination",
+    [[], ["tramitacion"], {}, {"a": 1}, 5, None, "", "  "],
+    ids=repr,
+)
+def test_a_case_whose_destino_esperado_is_not_a_text_is_rejected(
+    destination,
+):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(
+            [make_case(destino_esperado=destination)], POLICIES, split
+        )
+    assert (
+        "CLM-1: destino_esperado debe ser un texto no vacio"
+        in str(info.value)
+    )
+
+
+def test_ids_that_are_not_a_text_are_reported_with_the_others():
+    cases = [
+        make_case(claim_id=[]),
+        make_case("CLM-2", policy_id=[]),
+        make_case("CLM-3", destino_esperado=[]),
+    ]
+    split = make_split(
+        {"CLM-2": "desarrollo", "CLM-3": "desarrollo"}, {"tramitacion": 2}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    message = str(info.value)
+    assert "caso 1: claim_id debe ser un texto no vacio" in message
+    assert "CLM-2: policy_id debe ser un texto no vacio o null" in message
+    assert "CLM-3: destino_esperado debe ser un texto no vacio" in message
+
+
 # --- forma de polizas.json -----------------------------------------------
 
 

@@ -80,6 +80,11 @@ def ramo_del_caso(caso, ramos):
     policy_id = caso["policy_id"]
     if policy_id is None:
         return None
+    if not isinstance(policy_id, str) or not policy_id.strip():
+        raise ValueError(
+            f"{caso['claim_id']}: policy_id debe ser un texto no vacio "
+            "o null"
+        )
     if policy_id not in ramos:
         raise ValueError(
             f"{caso['claim_id']}: la poliza {policy_id} no existe"
@@ -97,7 +102,13 @@ def estrato_del_caso(caso):
         if not isinstance(motivo, str) or not motivo.strip():
             raise ValueError(f"{caso['claim_id']}: abstencion sin motivo")
         return caso["motivo_abstencion"]
-    return caso["destino_esperado"]
+    destino = caso["destino_esperado"]
+    if not isinstance(destino, str) or not destino.strip():
+        raise ValueError(
+            f"{caso['claim_id']}: destino_esperado debe ser un texto "
+            "no vacio"
+        )
+    return destino
 
 
 def comprobar_estratos(por_grupo, particion):
@@ -230,6 +241,11 @@ def validar_casos(casos, polizas, particion):
             problemas.append(f"{nombre}: faltan campos: {', '.join(faltan)}")
             continue
         claim_id = caso["claim_id"]
+        if not isinstance(claim_id, str) or not claim_id.strip():
+            problemas.append(
+                f"caso {posicion}: claim_id debe ser un texto no vacio"
+            )
+            continue
         grupo = particion["casos"].get(claim_id)
         if grupo not in por_grupo:
             problemas.append(
