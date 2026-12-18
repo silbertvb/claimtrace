@@ -443,6 +443,15 @@ def test_cases_that_are_not_a_list_are_rejected(root):
     assert "reclamaciones.json: no es una lista" in str(info.value)
 
 
+def test_an_empty_list_of_cases_is_a_valid_shape():
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([], POLICIES, split)
+    message = str(info.value)
+    assert "los estratos no coinciden" in message
+    assert "no es una lista" not in message
+
+
 # --- forma de polizas.json -----------------------------------------------
 
 
