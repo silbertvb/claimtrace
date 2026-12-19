@@ -122,7 +122,7 @@ Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 - D17.31 = C: la línea larga de `/health` se parte en un commit propio, sin mezclarla con el arreglo del arranque.
 - Anotados con dueño y disparador en las notas: N17.7e (`.env.example` con `POSTGRES_PASSWORD=change_me`, un marcador), N17.4-a (`llamar_retrieve` construye la petición antes del `try`, así que una URL inválida daría un `ValueError` sin convertir; hoy no hay opción `--url`), N17.4-b (`comprobar_respuesta` no valida cada elemento de `evidencias`) y N17.6e (decidir si `test_main_lifespan.py` se une a `test_main.py`).
 
-## 2026-12-10 · Bloque 4: Paso 17, arreglos de los hallazgos H17.2 a H17.4
+## 2026-12-10 · Bloque 4: Paso 17, arreglos del registro del 503, las migraciones y el 422 de `/retrieve`
 
 ### Añadido
 - 42 pruebas nuevas, hasta 282 en la suite: `test_migrations.py` (20: ejecutor de migraciones con conexión falsa, orden, checksum, reversión, versiones repetidas y registradas sin archivo; `2c203e5`, `8d7d20a`), 3 en `test_retrieve.py` sobre el registro del 503 (`46ccb44`) y 19 sobre el 422 de `/retrieve` (`060cd91`).
@@ -137,9 +137,10 @@ Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 - D17.23 = A: no registrar la traza (`exc_info`) en el 503, solo nombres de tipo. Un filtro de enmascarado en el registro raíz no cubriría a uvicorn, que usa manejadores propios con `propagate: false` (H17.2b, pendiente).
 - D17.24 = B: fallar el arranque ante versiones repetidas o registradas sin archivo; la opción de permitirlas de forma explícita queda aplazada (H17.3c, dueño: el paso de despliegue y retroceso).
 - D17.25 = A: lista blanca de claves (`type`, `loc`, `msg`) en un manejador propio, en vez de quitar solo `input`.
+- Los hallazgos que corrige este día, con la numeración de las notas: H17.2 (el 503 de `/retrieve` registraba la clave enmascarada), H17.3 (versiones de migración registradas sin archivo, que la API arrancaba sin avisar), H17.3b (dos archivos con la misma versión) y H17.4 (el 422 devolvía el valor enviado).
 - Anotados con dueño y disparador en las notas: H17.2b, H17.3c, H17.4b (`msg` del 422 con el valor recibido, por comprobar) y N17.9a (pydantic y starlette sin fijar).
 
-## 2026-12-09 · Bloque 4: Paso 17, arreglo de H17.1 y pruebas del indexador
+## 2026-12-09 · Bloque 4: Paso 17, arreglo de las etiquetas de filtrado obsoletas y pruebas del indexador
 
 ### Añadido
 - 76 pruebas nuevas, hasta 240 en la suite: `test_indexador.py` (hashes, etiquetas, huellas, `planificar` y conformidad por clave de etiqueta), `test_indexar.py` (`indexar` con conexión y proveedor falsos), `test_indexar_corpus.py`, `test_indexador_cli.py` y `test_pgvector.py` (`8077171`, `557c4e2`, `a35ee4e`, `e3f567b`, `98d8bf8`, `fe32dda`, `aa51b50`).
@@ -151,7 +152,7 @@ Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 - `hash_contenido` conserva su contrato: SHA-256 de `titulo + "\n" + texto`, sin etiquetas.
 
 ### Decisiones
-- D17.20 = C: H17.1 se arregla dentro del Paso 17, antes de seguir con las pruebas.
+- D17.20 = C: H17.1 (un cambio solo de etiquetas dejaba `metadatos` obsoletos) se arregla dentro del Paso 17, antes de seguir con las pruebas.
 - D17.22 = D: comparar las etiquetas con las de la base; no se cambia el contrato de `hash_contenido` (se descartó meter las etiquetas en la huella del texto).
 - D17.22b = B: `hash_corpus` cubre las etiquetas.
 - D17.18 = A y D17.19 = A: conexión falsa propia (`FakeConexion`) y parches por la ruta donde viven los nombres.
