@@ -2,6 +2,30 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-19 · Bloque 4: Paso 17, una medición sin casos, argumentos y tipos de los campos de los casos
+
+### Añadido
+- 81 pruebas nuevas, hasta 663 en la suite, repartidas en los cinco commits de código del día. Las que acompañan a un arreglo se vieron fallar en el repo antes de corregir el código, salvo los controles que fijan un comportamiento que ya existía y pasan desde el primer momento: una medición válida que sigue escribiendo su archivo, las listas de cláusulas válidas (también con una cláusula repetida) y la lista vacía en un caso de abstención.
+- 33 pruebas de `parsear_argumentos` y `comprobar_evaluacion_unica`, que no tenían ninguna (`c9680e5`): cada argumento no válido con su mensaje completo y código de salida 2, los valores válidos con los límites de `--k` (1 y 10) y la regla de una sola evaluación. Esta última usa una carpeta falsa que devuelve los archivos desordenados, porque NTFS ya los ordena y quitar `sorted` no habría roto ninguna prueba con archivos reales.
+- Esas 33 pasan desde el primer momento, porque las funciones ya existían. Se comprobó en el repo que detectan fallos estropeando el código a propósito y restaurándolo con `git restore`: sin `is not None` en la condición de `--barrido` y sin `sorted` hacen fallar una prueba cada una, y las dos a la vez, dos. Las otras 31 roturas se probaron solo en una copia de las dos funciones fuera del repositorio; una sobrevive, `--barrido ""`, que depende de cómo el barrido abre su archivo y queda para 17.4.6.
+- Una prueba que fija que `K_MAXIMO` vale 10, para que cambiarlo sea una decisión y no un descuido (`c9680e5`).
+- Se comprobó en el repo, estropeándolo a propósito, que las pruebas de «falta un campo» que ya había protegen el cambio de `campos_que_faltan` (`df28cbe`): dos fallan sin el `.get` y una con la condición forzada a verdadera.
+
+### Cambiado
+- Una medición se detiene con `MedicionError` («el grupo X no tiene casos con poliza que consultar») si su grupo no tiene ningún caso con póliza, antes de escribir nada. Antes terminaba con código 0 y un JSON vacío, y para `evaluacion` ese archivo gastaba la única ejecución permitida; se reprodujo en el repo con datos vacíos y una carpeta temporal (`a939b6d`).
+- Una lista de `clausulas_esperadas` que no es una lista de textos no vacíos se rechaza nombrando el caso, antes de ninguna petición; la lista vacía de una abstención sigue siendo válida. Antes, un texto suelto o una lista con números daba un recall de 0,00 sin ningún error, y una lista dentro de la lista fallaba con `TypeError` al calcular el resumen, después de todas las peticiones (`1f46b3e`).
+- Un `esperado_abstencion` que no es `true` o `false` se rechaza. Antes, `"false"` y `"no"` contaban como abstención y `null`, `0`, `[]` y `""` como no abstención, sin aviso, y un valor así sin motivo ni destino daba «faltan campos» culpando a otro campo (`df28cbe`).
+- Un `texto` que no es un texto con algo más que espacios se rechaza nombrando el caso. Antes, un texto en blanco, un número, una lista o un objeto viajaban a `/retrieve` como consulta (`b6f0d6f`).
+- Con los datos oficiales no cambia nada: los 33 casos ya cumplían las tres reglas (`texto` y `clausulas_esperadas` son textos y listas de textos en todos, `esperado_abstencion` es booleano en todos, con 24 casos con cláusulas y 9 abstenciones con la lista vacía) y la evaluación tiene 9 casos.
+
+### Decisiones
+- D17.42 = A: una medición cuyo grupo no tiene casos con póliza para con error en los tres grupos, en lugar de aceptar un JSON vacío con código 0.
+- D17.43 = A: las pruebas de los argumentos van en un archivo propio, `test_medir_argumentos.py`, como el resto de pruebas de `medir_recuperacion.py`, que están repartidas por tema.
+- D17.44 = B: se validan `clausulas_esperadas`, `esperado_abstencion` y `texto`, uno por commit; el `n` de cada estrato no se toca, porque `true` y `1.0` pasan como `1` sin afectar a ninguna medida.
+- Principio de diseño para el agente de triaje, que aún no está construido: un resultado vacío no se lee como «todo bien». Una póliza no encontrada, cero cláusulas recuperadas o un ramo entero sin resultados se resuelven con una parada o una abstención, definidas desde la primera versión.
+- Aplazados a la siguiente jornada: la misma regla de verdad de `esperado_abstencion` en `particionar.py`, que además no valida `destino_esperado` (falta leer su `main`), y si abstención y lista de cláusulas vacía deben exigirse mutuamente (hoy coinciden en los 33 casos, pero ninguna regla lo obliga).
+- Cerrados los tres aplazados de ayer en la herramienta de medida: cero casos en un grupo, los tipos de `esperado_abstencion`, `texto` y `clausulas_esperadas`, y las pruebas de `parsear_argumentos` y `comprobar_evaluacion_unica`.
+
 ## 2026-12-18 · Bloque 4: Paso 17, forma y tipos de los datos de la herramienta de medida
 
 ### Añadido
