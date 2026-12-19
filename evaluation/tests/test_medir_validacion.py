@@ -591,6 +591,51 @@ def test_clauses_that_are_not_texts_are_reported_with_the_others():
     assert "CLM-2: clausulas_esperadas debe ser una lista" in message
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["false", "true", "no", 0, 1, None, [], {}, ""],
+    ids=repr,
+)
+def test_a_case_whose_esperado_abstencion_is_not_a_boolean_is_rejected(value):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(
+            [make_case(esperado_abstencion=value)], POLICIES, split
+        )
+    assert (
+        "CLM-1: esperado_abstencion debe ser true o false"
+        in str(info.value)
+    )
+
+
+@pytest.mark.parametrize("value", ["false", 0, None], ids=repr)
+def test_a_wrong_esperado_abstencion_is_not_blamed_on_a_missing_field(value):
+    case = make_case(esperado_abstencion=value)
+    del case["motivo_abstencion"]
+    del case["destino_esperado"]
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, split)
+    message = str(info.value)
+    assert "CLM-1: esperado_abstencion debe ser true o false" in message
+    assert "faltan campos" not in message
+
+
+def test_values_that_are_not_booleans_are_reported_with_the_others():
+    cases = [
+        make_case(esperado_abstencion="false"),
+        make_case("CLM-2", esperado_abstencion=0),
+    ]
+    split = make_split(
+        {"CLM-1": "desarrollo", "CLM-2": "desarrollo"}, {"tramitacion": 2}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    message = str(info.value)
+    assert "CLM-1: esperado_abstencion debe ser true o false" in message
+    assert "CLM-2: esperado_abstencion debe ser true o false" in message
+
+
 # --- forma de polizas.json -----------------------------------------------
 
 

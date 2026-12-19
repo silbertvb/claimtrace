@@ -134,7 +134,7 @@ def campos_que_faltan(caso):
         "claim_id", "policy_id", "texto", "clausulas_esperadas",
         "esperado_abstencion",
     ]
-    if "esperado_abstencion" in caso:
+    if isinstance(caso.get("esperado_abstencion"), bool):
         if caso["esperado_abstencion"]:
             campos.append("motivo_abstencion")
         else:
@@ -225,6 +225,10 @@ def comprobar_tipos_del_caso(caso):
         raise ValueError(
             f"{claim_id}: clausulas_esperadas debe ser una lista de "
             "textos no vacios"
+        )
+    if not isinstance(caso["esperado_abstencion"], bool):
+        raise ValueError(
+            f"{claim_id}: esperado_abstencion debe ser true o false"
         )
 
 
