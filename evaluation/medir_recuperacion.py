@@ -451,6 +451,14 @@ def parsear_argumentos(argv=None):
     return args
 
 
+def comprobar_hay_casos(grupo, registros):
+    """Falla si ningun caso del grupo se puede consultar."""
+    if not any(r["ramo"] is not None for r in registros):
+        raise MedicionError(
+            f"el grupo {grupo} no tiene casos con poliza que consultar"
+        )
+
+
 def comprobar_evaluacion_unica(grupo, carpeta):
     """Impide una segunda ejecucion oficial de evaluacion."""
     if grupo != "evaluacion":
@@ -705,6 +713,7 @@ def main():
     try:
         casos, polizas, particion = cargar_datos()
         por_grupo = validar_casos(casos, polizas, particion)
+        comprobar_hay_casos(args.grupo, por_grupo[args.grupo])
         comprobar_evaluacion_unica(args.grupo, carpeta)
         ahora = datetime.now(timezone.utc)
         resultados, omitidos = ejecutar_grupo(por_grupo[args.grupo])
