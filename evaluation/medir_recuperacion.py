@@ -214,6 +214,20 @@ def problemas_en_particion(particion):
     return problemas
 
 
+def comprobar_tipos_del_caso(caso):
+    """Falla si un campo del caso tiene un tipo que no vale."""
+    claim_id = caso["claim_id"]
+    esperadas = caso["clausulas_esperadas"]
+    if not isinstance(esperadas, list) or not all(
+        isinstance(clausula, str) and clausula.strip()
+        for clausula in esperadas
+    ):
+        raise ValueError(
+            f"{claim_id}: clausulas_esperadas debe ser una lista de "
+            "textos no vacios"
+        )
+
+
 def validar_casos(casos, polizas, particion):
     """Valida todos los casos antes de hacer ninguna peticion.
 
@@ -253,6 +267,7 @@ def validar_casos(casos, polizas, particion):
             )
             continue
         try:
+            comprobar_tipos_del_caso(caso)
             ramo = ramo_del_caso(caso, ramos)
             estrato = estrato_del_caso(caso)
         except ValueError as error:

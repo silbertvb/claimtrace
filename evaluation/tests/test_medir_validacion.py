@@ -519,6 +519,78 @@ def test_ids_that_are_not_a_text_are_reported_with_the_others():
     assert "CLM-3: destino_esperado debe ser un texto no vacio" in message
 
 
+@pytest.mark.parametrize(
+    "clauses",
+    [
+        "VRG-1",
+        [1],
+        [["VRG-1"]],
+        [""],
+        ["  "],
+        [None],
+        ["VRG-1", 5],
+        None,
+        5,
+        {},
+        {"VRG-1": 1},
+    ],
+    ids=repr,
+)
+def test_a_case_whose_clausulas_esperadas_is_not_a_list_of_texts_is_rejected(
+    clauses,
+):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(
+            [make_case(clausulas_esperadas=clauses)], POLICIES, split
+        )
+    assert (
+        "CLM-1: clausulas_esperadas debe ser una lista de textos no vacios"
+        in str(info.value)
+    )
+
+
+@pytest.mark.parametrize(
+    "clauses",
+    [["VRG-1"], ["VRG-1", "VRG-2"], ["VRG-1", "VRG-1"]],
+    ids=repr,
+)
+def test_a_case_whose_clausulas_esperadas_is_a_list_of_texts_is_accepted(
+    clauses,
+):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    result = medir.validar_casos(
+        [make_case(clausulas_esperadas=clauses)], POLICIES, split
+    )
+    assert result["desarrollo"][0]["esperadas"] == clauses
+
+
+def test_an_abstention_case_may_have_an_empty_list_of_clauses():
+    case = make_case(
+        esperado_abstencion=True,
+        motivo_abstencion="sin-cobertura",
+        clausulas_esperadas=[],
+    )
+    split = make_split({"CLM-1": "desarrollo"}, {"sin-cobertura": 1})
+    result = medir.validar_casos([case], POLICIES, split)
+    assert result["desarrollo"][0]["esperadas"] == []
+
+
+def test_clauses_that_are_not_texts_are_reported_with_the_others():
+    cases = [
+        make_case(clausulas_esperadas="VRG-1"),
+        make_case("CLM-2", clausulas_esperadas=[1]),
+    ]
+    split = make_split(
+        {"CLM-1": "desarrollo", "CLM-2": "desarrollo"}, {"tramitacion": 2}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    message = str(info.value)
+    assert "CLM-1: clausulas_esperadas debe ser una lista" in message
+    assert "CLM-2: clausulas_esperadas debe ser una lista" in message
+
+
 # --- forma de polizas.json -----------------------------------------------
 
 
