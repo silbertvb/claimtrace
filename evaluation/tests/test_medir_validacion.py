@@ -636,6 +636,30 @@ def test_values_that_are_not_booleans_are_reported_with_the_others():
     assert "CLM-2: esperado_abstencion debe ser true o false" in message
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [5, None, "", "   ", [], ["se rompio una tuberia"], {}, {"a": 1}],
+    ids=repr,
+)
+def test_a_case_whose_texto_is_not_a_text_is_rejected(texto):
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([make_case(texto=texto)], POLICIES, split)
+    assert "CLM-1: texto debe ser un texto no vacio" in str(info.value)
+
+
+def test_cases_without_a_usable_texto_are_reported_with_the_others():
+    cases = [make_case(texto=""), make_case("CLM-2", texto=5)]
+    split = make_split(
+        {"CLM-1": "desarrollo", "CLM-2": "desarrollo"}, {"tramitacion": 2}
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    message = str(info.value)
+    assert "CLM-1: texto debe ser un texto no vacio" in message
+    assert "CLM-2: texto debe ser un texto no vacio" in message
+
+
 # --- forma de polizas.json -----------------------------------------------
 
 

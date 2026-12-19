@@ -230,6 +230,9 @@ def comprobar_tipos_del_caso(caso):
         raise ValueError(
             f"{claim_id}: esperado_abstencion debe ser true o false"
         )
+    texto = caso["texto"]
+    if not isinstance(texto, str) or not texto.strip():
+        raise ValueError(f"{claim_id}: texto debe ser un texto no vacio")
 
 
 def validar_casos(casos, polizas, particion):
