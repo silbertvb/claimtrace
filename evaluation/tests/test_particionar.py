@@ -105,6 +105,24 @@ def test_a_case_without_abstention_goes_to_its_destination():
     assert particionar.estrato(case) == "triage"
 
 
+FLAG_ERROR = "CLM-9: esperado_abstencion debe ser true o false"
+
+
+@pytest.mark.parametrize("flag", ["false", "true", 0, 1, None, []], ids=repr)
+def test_a_flag_that_is_not_a_boolean_is_an_error(flag):
+    case = make_case("CLM-9", abstencion=flag, motivo="motivo")
+    with pytest.raises(ValueError) as error:
+        particionar.estrato(case)
+    assert str(error.value) == FLAG_ERROR
+
+
+def test_a_bad_flag_is_blamed_before_the_missing_reason():
+    case = make_case("CLM-9", abstencion="false", motivo=None)
+    with pytest.raises(ValueError) as error:
+        particionar.estrato(case)
+    assert str(error.value) == FLAG_ERROR
+
+
 # --- main() con datos y rutas temporales ---------------------------------
 
 
@@ -170,6 +188,14 @@ def test_an_abstention_without_a_reason_writes_nothing(files):
     cases = sample_cases() + [make_case("CLM-3001", abstencion=True)]
     files[0].write_text(json.dumps(cases), encoding="utf-8")
     with pytest.raises(ValueError, match="CLM-3001"):
+        particionar.main()
+    assert not files[1].exists()
+
+
+def test_a_flag_that_is_not_a_boolean_writes_nothing(files):
+    bad = make_case("CLM-9", abstencion="false", motivo="sin-poliza")
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError, match="CLM-9: esperado_abstencion"):
         particionar.main()
     assert not files[1].exists()
 
