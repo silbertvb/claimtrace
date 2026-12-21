@@ -2,6 +2,27 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-21 · Bloque 4: Paso 17, el reparto rechaza casos mal formados y repetidos
+
+### Añadido
+- 32 pruebas nuevas, hasta 695 en la suite, repartidas en los seis commits de código del día. Las de cada arreglo se vieron fallar en el repo antes de su commit.
+- Los grupos de pruebas nuevos llevan un comentario que explica por qué importa lo que comprueban.
+
+### Cambiado
+- `particionar.py` usa las mismas reglas que la herramienta de medida. Un `esperado_abstencion` que no es `true` o `false` para el reparto; antes `"false"` contaba como abstención y `0`, `null` o `[]` como no abstención, sin aviso (`d3b385a`).
+- Un `destino_esperado` vacío, en blanco o que no es un texto se rechaza en los casos sin abstención. Antes, el vacío escribía un estrato sin nombre y otros tipos rompían sin decir el caso (`5994820`).
+- Si falta `esperado_abstencion`, `motivo_abstencion` o `destino_esperado`, el error nombra el caso y el campo en lugar de ser un `KeyError` (`76659cc`).
+- Un `claim_id` ausente, vacío o que no es un texto para el reparto e indica la posición del caso; el vacío se escribía antes en el reparto (`9c7c18d`).
+- Un elemento de la lista que no es un objeto se rechaza con su posición; con un texto o una lista el mensaje habría culpado a un `claim_id` ausente (`f7a8e70`).
+- Un `claim_id` repetido se rechaza nombrándolo, en el reparto y en la medida. La medida admitía un caso de regresión duplicado y el reparto solo lo frenaba con un `assert`, que desaparece con `python -O` (`cfeec61`).
+- Con los datos oficiales no cambia nada: la prueba que compara el reparto generado con `particion.json` sigue pasando.
+
+### Decisiones
+- D17.46 = A: el reparto reutiliza las reglas de la herramienta de medida en lugar de tener una copia, porque las copias ya se habían separado.
+- Los `claim_id` se comprueban con funciones compartidas por el reparto y la medida (presente, texto no vacío y no repetido).
+- Convención: un comentario por grupo de pruebas que explique la regla y por qué importa, sin códigos de hallazgos ni de decisiones.
+- Aplazado a la siguiente jornada: si la abstención y la lista de cláusulas vacía deben exigirse mutuamente (hoy coinciden en los 33 casos, pero ninguna regla lo obliga).
+
 ## 2026-12-19 · Bloque 4: Paso 17, una medición sin casos, argumentos y tipos de los campos de los casos
 
 ### Añadido
