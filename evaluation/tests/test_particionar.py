@@ -249,6 +249,28 @@ def test_a_missing_destination_writes_nothing(files):
     assert not files[1].exists()
 
 
+# El claim_id identifica cada caso en el reparto: sin uno valido no se
+# sabe que caso se esta repartiendo.
+@pytest.mark.parametrize("claim_id", ["", "   ", 5, None, []], ids=repr)
+def test_a_claim_id_that_is_not_a_text_writes_nothing(files, claim_id):
+    cases = sample_cases() + [make_case(claim_id)]
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == "caso 12: claim_id debe ser un texto no vacio"
+    assert not files[1].exists()
+
+
+def test_a_missing_claim_id_gives_the_position(files):
+    bad = make_case("x")
+    del bad["claim_id"]
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == "caso 12: faltan campos: claim_id"
+    assert not files[1].exists()
+
+
 def test_a_repeated_claim_id_writes_nothing(files):
     cases = sample_cases() + [make_case("CLM-1001")]
     files[0].write_text(json.dumps(cases), encoding="utf-8")

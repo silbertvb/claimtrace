@@ -18,7 +18,11 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from medir_recuperacion import comprobar_abstencion, estrato_del_caso
+from medir_recuperacion import (
+    comprobar_abstencion,
+    comprobar_claim_id,
+    estrato_del_caso,
+)
 
 RAIZ = Path(__file__).resolve().parent.parent
 ENTRADA = RAIZ / "data" / "reclamaciones.json"
@@ -52,6 +56,9 @@ def main():
 
     with open(ENTRADA, encoding="utf-8") as f:
         casos = json.load(f)
+
+    for posicion, caso in enumerate(casos, start=1):
+        comprobar_claim_id(caso, posicion)
 
     # Si falta algun caso de regresion (por ejemplo, tras regenerar los datos)
     # se aborta: el reparto ya no seria el acordado.

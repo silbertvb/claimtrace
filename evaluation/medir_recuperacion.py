@@ -98,6 +98,21 @@ def comprobar_presente(caso, campo):
         raise ValueError(f"{caso['claim_id']}: faltan campos: {campo}")
 
 
+def comprobar_claim_id(caso, posicion):
+    """Falla si falta claim_id o no es un texto no vacio.
+
+    La usan esta herramienta y evaluation/particionar.py. Sin un id
+    valido no se puede nombrar el caso: se da su posicion.
+    """
+    if "claim_id" not in caso:
+        raise ValueError(f"caso {posicion}: faltan campos: claim_id")
+    claim_id = caso["claim_id"]
+    if not isinstance(claim_id, str) or not claim_id.strip():
+        raise ValueError(
+            f"caso {posicion}: claim_id debe ser un texto no vacio"
+        )
+
+
 def estrato_del_caso(caso):
     """Estrato del caso: motivo de abstencion o destino esperado.
 
@@ -278,12 +293,12 @@ def validar_casos(casos, polizas, particion):
             nombre = caso.get("claim_id", f"caso {posicion}")
             problemas.append(f"{nombre}: faltan campos: {', '.join(faltan)}")
             continue
-        claim_id = caso["claim_id"]
-        if not isinstance(claim_id, str) or not claim_id.strip():
-            problemas.append(
-                f"caso {posicion}: claim_id debe ser un texto no vacio"
-            )
+        try:
+            comprobar_claim_id(caso, posicion)
+        except ValueError as error:
+            problemas.append(str(error))
             continue
+        claim_id = caso["claim_id"]
         grupo = particion["casos"].get(claim_id)
         if not isinstance(grupo, str) or grupo not in por_grupo:
             problemas.append(
