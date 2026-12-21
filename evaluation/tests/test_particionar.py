@@ -105,6 +105,8 @@ def test_a_case_without_abstention_goes_to_its_destination():
     assert particionar.estrato(case) == "triage"
 
 
+# El booleano decide el estrato: con la regla de verdad, "false" contaria
+# como abstencion.
 FLAG_ERROR = "CLM-9: esperado_abstencion debe ser true o false"
 
 
@@ -121,6 +123,19 @@ def test_a_bad_flag_is_blamed_before_the_missing_reason():
     with pytest.raises(ValueError) as error:
         particionar.estrato(case)
     assert str(error.value) == FLAG_ERROR
+
+
+# El destino es el nombre del estrato: vacio cambiaria el reparto sin
+# avisar, y con otro tipo fallaria sin decir que caso es.
+DESTINATION_ERROR = "CLM-9: destino_esperado debe ser un texto no vacio"
+
+
+@pytest.mark.parametrize("destino", ["", "   ", None, 5, True, []], ids=repr)
+def test_a_destination_that_is_not_a_text_is_an_error(destino):
+    case = make_case("CLM-9", destino=destino)
+    with pytest.raises(ValueError) as error:
+        particionar.estrato(case)
+    assert str(error.value) == DESTINATION_ERROR
 
 
 # --- main() con datos y rutas temporales ---------------------------------
@@ -196,6 +211,14 @@ def test_a_flag_that_is_not_a_boolean_writes_nothing(files):
     bad = make_case("CLM-9", abstencion="false", motivo="sin-poliza")
     files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
     with pytest.raises(ValueError, match="CLM-9: esperado_abstencion"):
+        particionar.main()
+    assert not files[1].exists()
+
+
+def test_an_empty_destination_writes_nothing(files):
+    bad = make_case("CLM-9", destino="")
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError, match="CLM-9: destino_esperado"):
         particionar.main()
     assert not files[1].exists()
 

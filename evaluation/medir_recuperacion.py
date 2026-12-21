@@ -95,7 +95,7 @@ def ramo_del_caso(caso, ramos):
 def estrato_del_caso(caso):
     """Estrato del caso: motivo de abstencion o destino esperado.
 
-    Misma regla que estrato() en evaluation/particionar.py.
+    La usan esta herramienta y evaluation/particionar.py.
     """
     if caso["esperado_abstencion"]:
         motivo = caso["motivo_abstencion"]

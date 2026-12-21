@@ -18,7 +18,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from medir_recuperacion import comprobar_abstencion
+from medir_recuperacion import comprobar_abstencion, estrato_del_caso
 
 RAIZ = Path(__file__).resolve().parent.parent
 ENTRADA = RAIZ / "data" / "reclamaciones.json"
@@ -31,12 +31,7 @@ REGRESION = ("CLM-0011", "CLM-0012", "CLM-0013", "CLM-0016")
 def estrato(caso):
     """Devuelve el estrato de un caso: motivo de abstencion o destino."""
     comprobar_abstencion(caso)
-    if caso["esperado_abstencion"]:
-        motivo = caso["motivo_abstencion"]
-        if not isinstance(motivo, str) or not motivo.strip():
-            raise ValueError(f"{caso['claim_id']}: abstencion sin motivo")
-        return caso["motivo_abstencion"]
-    return caso["destino_esperado"]
+    return estrato_del_caso(caso)
 
 
 def huella(claim_id):
