@@ -138,6 +138,23 @@ def test_a_destination_that_is_not_a_text_is_an_error(destino):
     assert str(error.value) == DESTINATION_ERROR
 
 
+# Un campo ausente debe dar un error que nombre el caso y el campo.
+@pytest.mark.parametrize(
+    "abstencion, campo",
+    [
+        (False, "esperado_abstencion"),
+        (True, "motivo_abstencion"),
+        (False, "destino_esperado"),
+    ],
+)
+def test_a_missing_field_is_named(abstencion, campo):
+    case = make_case("CLM-9", abstencion=abstencion, motivo="motivo")
+    del case[campo]
+    with pytest.raises(ValueError) as error:
+        particionar.estrato(case)
+    assert str(error.value) == f"CLM-9: faltan campos: {campo}"
+
+
 # --- main() con datos y rutas temporales ---------------------------------
 
 
@@ -219,6 +236,15 @@ def test_an_empty_destination_writes_nothing(files):
     bad = make_case("CLM-9", destino="")
     files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
     with pytest.raises(ValueError, match="CLM-9: destino_esperado"):
+        particionar.main()
+    assert not files[1].exists()
+
+
+def test_a_missing_destination_writes_nothing(files):
+    bad = make_case("CLM-9")
+    del bad["destino_esperado"]
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError, match="CLM-9: faltan campos"):
         particionar.main()
     assert not files[1].exists()
 

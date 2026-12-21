@@ -92,16 +92,24 @@ def ramo_del_caso(caso, ramos):
     return ramos[policy_id]
 
 
+def comprobar_presente(caso, campo):
+    """Falla si el caso no tiene el campo."""
+    if campo not in caso:
+        raise ValueError(f"{caso['claim_id']}: faltan campos: {campo}")
+
+
 def estrato_del_caso(caso):
     """Estrato del caso: motivo de abstencion o destino esperado.
 
     La usan esta herramienta y evaluation/particionar.py.
     """
     if caso["esperado_abstencion"]:
+        comprobar_presente(caso, "motivo_abstencion")
         motivo = caso["motivo_abstencion"]
         if not isinstance(motivo, str) or not motivo.strip():
             raise ValueError(f"{caso['claim_id']}: abstencion sin motivo")
         return caso["motivo_abstencion"]
+    comprobar_presente(caso, "destino_esperado")
     destino = caso["destino_esperado"]
     if not isinstance(destino, str) or not destino.strip():
         raise ValueError(
@@ -219,6 +227,7 @@ def comprobar_abstencion(caso):
 
     La usan esta herramienta y evaluation/particionar.py.
     """
+    comprobar_presente(caso, "esperado_abstencion")
     if not isinstance(caso["esperado_abstencion"], bool):
         raise ValueError(
             f"{caso['claim_id']}: esperado_abstencion debe ser true o false"
