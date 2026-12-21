@@ -271,6 +271,20 @@ def test_a_missing_claim_id_gives_the_position(files):
     assert not files[1].exists()
 
 
+# Un texto o una lista en el sitio de un caso no deben acabar culpando
+# a un claim_id ausente.
+@pytest.mark.parametrize(
+    "element", [None, 5, "texto", ["a"], "claim_id"], ids=repr
+)
+def test_an_element_that_is_not_an_object_writes_nothing(files, element):
+    cases = sample_cases() + [element]
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == "caso 12: no es un objeto"
+    assert not files[1].exists()
+
+
 def test_a_repeated_claim_id_writes_nothing(files):
     cases = sample_cases() + [make_case("CLM-1001")]
     files[0].write_text(json.dumps(cases), encoding="utf-8")

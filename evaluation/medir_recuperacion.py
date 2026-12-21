@@ -99,11 +99,13 @@ def comprobar_presente(caso, campo):
 
 
 def comprobar_claim_id(caso, posicion):
-    """Falla si falta claim_id o no es un texto no vacio.
+    """Falla si el caso no es un objeto o no tiene un claim_id valido.
 
     La usan esta herramienta y evaluation/particionar.py. Sin un id
     valido no se puede nombrar el caso: se da su posicion.
     """
+    if not isinstance(caso, dict):
+        raise ValueError(f"caso {posicion}: no es un objeto")
     if "claim_id" not in caso:
         raise ValueError(f"caso {posicion}: faltan campos: claim_id")
     claim_id = caso["claim_id"]
