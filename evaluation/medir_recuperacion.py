@@ -115,6 +115,13 @@ def comprobar_claim_id(caso, posicion):
         )
 
 
+def comprobar_repetido(claim_id, vistos):
+    """Falla si el claim_id ya habia salido; si no, lo anota en vistos."""
+    if claim_id in vistos:
+        raise ValueError(f"{claim_id}: claim_id repetido")
+    vistos.add(claim_id)
+
+
 def estrato_del_caso(caso):
     """Estrato del caso: motivo de abstencion o destino esperado.
 
@@ -286,6 +293,7 @@ def validar_casos(casos, polizas, particion):
     ramos = ramo_por_poliza(polizas)
     por_grupo = {grupo: [] for grupo in GRUPOS}
     problemas = []
+    vistos = set()
     for posicion, caso in enumerate(casos, start=1):
         if not isinstance(caso, dict):
             problemas.append(f"caso {posicion}: no es un objeto")
@@ -297,6 +305,7 @@ def validar_casos(casos, polizas, particion):
             continue
         try:
             comprobar_claim_id(caso, posicion)
+            comprobar_repetido(caso["claim_id"], vistos)
         except ValueError as error:
             problemas.append(str(error))
             continue

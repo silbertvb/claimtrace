@@ -285,11 +285,14 @@ def test_an_element_that_is_not_an_object_writes_nothing(files, element):
     assert not files[1].exists()
 
 
-def test_a_repeated_claim_id_writes_nothing(files):
-    cases = sample_cases() + [make_case("CLM-1001")]
+# Cada claim_id cuenta una sola vez: un repetido alteraria el reparto.
+@pytest.mark.parametrize("claim_id", ["CLM-1001", "CLM-0011"])
+def test_a_repeated_claim_id_writes_nothing(files, claim_id):
+    cases = sample_cases() + [make_case(claim_id)]
     files[0].write_text(json.dumps(cases), encoding="utf-8")
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError) as error:
         particionar.main()
+    assert str(error.value) == f"{claim_id}: claim_id repetido"
     assert not files[1].exists()
 
 

@@ -21,6 +21,7 @@ from pathlib import Path
 from medir_recuperacion import (
     comprobar_abstencion,
     comprobar_claim_id,
+    comprobar_repetido,
     estrato_del_caso,
 )
 
@@ -57,8 +58,10 @@ def main():
     with open(ENTRADA, encoding="utf-8") as f:
         casos = json.load(f)
 
+    vistos = set()
     for posicion, caso in enumerate(casos, start=1):
         comprobar_claim_id(caso, posicion)
+        comprobar_repetido(caso["claim_id"], vistos)
 
     # Si falta algun caso de regresion (por ejemplo, tras regenerar los datos)
     # se aborta: el reparto ya no seria el acordado.

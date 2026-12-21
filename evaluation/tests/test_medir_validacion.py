@@ -852,3 +852,12 @@ def test_a_group_that_is_not_a_text_is_reported_with_the_others():
     message = str(info.value)
     assert "CLM-1: no tiene grupo valido en particion.json" in message
     assert "CLM-2: la poliza POL-X no existe" in message
+
+
+# Cada claim_id se mide una sola vez: un repetido falsearia el resultado.
+def test_a_repeated_regression_case_is_an_error():
+    case = make_case("CLM-R")
+    split = make_split({"CLM-R": "regresion"}, {})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case, dict(case)], POLICIES, split)
+    assert str(info.value) == "CLM-R: claim_id repetido"
