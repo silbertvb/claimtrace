@@ -2,6 +2,25 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-22 · Bloque 4: Paso 17, la medición rechaza casos que se contradicen
+
+### Añadido
+- 19 pruebas nuevas, hasta 714 en la suite, repartidas en los tres commits de código del día. Las de cada arreglo se vieron fallar en el repo antes de su commit, salvo las dos que fijan que el campo que no se usa puede faltar, que pasan desde el primer momento.
+- Se comprobó en el repo, estropeando el código a propósito y restaurándolo con `git restore`, que esas dos detectan una regla que exigiera el campo sobrante.
+
+### Cambiado
+- La medición rechaza un caso con abstención que traiga cláusulas esperadas, y un caso sin abstención que no traiga ninguna (`34e5dac`).
+- Rechaza también un caso con abstención y `destino_esperado`, y uno sin abstención con `motivo_abstencion`. Antes hacía caso a un campo e ignoraba el otro sin aviso (`71510c9`).
+- Antes de consultar, comprueba que cada cláusula esperada existe en `data/clausulas.json` y es del ramo de la póliza o `comun`. Antes, una cláusula imposible de recuperar bajaba el recall y parecía un fallo de la búsqueda (`bd8cffe`).
+- Con los datos oficiales no cambia nada: los 33 casos cumplen las nuevas reglas.
+
+### Decisiones
+- D17.45 = A: hay abstención si, y solo si, la lista de cláusulas esperadas está vacía.
+- D17.47 = A: con abstención no puede haber destino, y sin ella no puede haber motivo, para que cada caso diga una sola cosa.
+- D17.48 = B: la medición comprueba que las cláusulas esperadas se pueden recuperar, porque el generador de datos ya lo hacía pero la medición no lo ejecuta.
+- Límite conocido: `particionar.py` no aplica estas tres reglas; no cambia su reparto, pero acepta casos que la medición rechaza.
+- Aplazado: si en el futuro el sistema decide coberturas, habrá que revisar la regla de la lista vacía, porque un caso podría abstenerse mostrando las cláusulas en conflicto.
+
 ## 2026-12-21 · Bloque 4: Paso 17, el reparto rechaza casos mal formados y repetidos
 
 ### Añadido
