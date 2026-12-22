@@ -277,7 +277,7 @@ def comprobar_tipos_del_caso(caso):
 
 
 def comprobar_coherencia_abstencion(caso):
-    """Falla si la abstencion y las clausulas esperadas se contradicen."""
+    """Falla si algun campo del caso contradice a la abstencion."""
     claim_id = caso["claim_id"]
     if caso["esperado_abstencion"] and caso["clausulas_esperadas"]:
         raise ValueError(
@@ -287,6 +287,16 @@ def comprobar_coherencia_abstencion(caso):
         raise ValueError(
             f"{claim_id}: sin abstencion, clausulas_esperadas no puede "
             "estar vacia"
+        )
+    destino = caso.get("destino_esperado")
+    if caso["esperado_abstencion"] and destino is not None:
+        raise ValueError(
+            f"{claim_id}: con abstencion, destino_esperado debe ser null"
+        )
+    motivo = caso.get("motivo_abstencion")
+    if not caso["esperado_abstencion"] and motivo is not None:
+        raise ValueError(
+            f"{claim_id}: sin abstencion, motivo_abstencion debe ser null"
         )
 
 

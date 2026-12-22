@@ -197,6 +197,7 @@ def test_valid_cases_are_grouped_as_base_records():
         make_case(
             "CLM-3", policy_id=None, clausulas_esperadas=[],
             esperado_abstencion=True, motivo_abstencion="sin-poliza",
+            destino_esperado=None,
         ),
     ]
     split = make_split(
@@ -570,6 +571,7 @@ def test_an_abstention_case_may_have_an_empty_list_of_clauses():
         esperado_abstencion=True,
         motivo_abstencion="sin-cobertura",
         clausulas_esperadas=[],
+        destino_esperado=None,
     )
     split = make_split({"CLM-1": "desarrollo"}, {"sin-cobertura": 1})
     result = medir.validar_casos([case], POLICIES, split)
@@ -616,6 +618,51 @@ def test_every_incoherent_case_is_listed():
         "CLM-1: sin abstencion, clausulas_esperadas no puede estar vacia; "
         "CLM-2: con abstencion, clausulas_esperadas debe estar vacia"
     )
+
+
+# Con abstencion va motivo y no destino; sin ella, destino y no motivo.
+# Asi cada caso dice una sola cosa: a que equipo va o por que no se decide.
+def test_an_abstention_with_a_destination_is_rejected():
+    case = make_case(
+        esperado_abstencion=True, motivo_abstencion="sin-cobertura",
+        clausulas_esperadas=[],
+    )
+    split = make_split({"CLM-1": "desarrollo"}, {"sin-cobertura": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, split)
+    assert str(info.value) == (
+        "CLM-1: con abstencion, destino_esperado debe ser null"
+    )
+
+
+def test_a_case_without_abstention_cannot_have_a_motive():
+    case = make_case(motivo_abstencion="sin-cobertura")
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, split)
+    assert str(info.value) == (
+        "CLM-1: sin abstencion, motivo_abstencion debe ser null"
+    )
+
+
+@pytest.mark.parametrize("changes, unused, stratum", [
+    (
+        {
+            "esperado_abstencion": True,
+            "motivo_abstencion": "sin-cobertura",
+            "clausulas_esperadas": [],
+        },
+        "destino_esperado",
+        "sin-cobertura",
+    ),
+    ({}, "motivo_abstencion", "tramitacion"),
+])
+def test_the_unused_field_may_be_absent(changes, unused, stratum):
+    case = make_case(**changes)
+    del case[unused]
+    split = make_split({"CLM-1": "desarrollo"}, {stratum: 1})
+    result = medir.validar_casos([case], POLICIES, split)
+    assert result["desarrollo"][0]["estrato"] == stratum
 
 
 def test_clauses_that_are_not_texts_are_reported_with_the_others():
