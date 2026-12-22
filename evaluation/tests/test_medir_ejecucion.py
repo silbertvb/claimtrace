@@ -16,6 +16,7 @@ SPLIT = {
 }
 EMPTY = ([], [], {"casos": {}, "estratos": {}})
 GROUPS = ["desarrollo", "regresion", "evaluacion"]
+CLAUSES = [{"clause_id": "VRG-1", "ramo": "hogar"}]
 
 
 def record(claim_id="CLM-1", ramo="hogar"):
@@ -43,6 +44,7 @@ def make_case():
 def run_main(monkeypatch, folder, group, data):
     monkeypatch.setattr(medir, "RESULTADOS", folder)
     monkeypatch.setattr(medir, "cargar_datos", lambda: data)
+    monkeypatch.setattr(medir, "cargar_json", lambda ruta: CLAUSES)
     argv = ["medir_recuperacion.py", "--grupo", group, "--k", "10"]
     monkeypatch.setattr(sys, "argv", argv)
     medir.main()
@@ -109,3 +111,31 @@ def test_main_still_writes_the_result_when_the_group_has_cases(
     run_main(monkeypatch, tmp_path, "desarrollo", data)
     names = [p.name for p in tmp_path.iterdir()]
     assert len(names) == 1 and names[0].startswith("desarrollo-")
+
+
+def test_main_stops_before_querying_when_a_clause_does_not_exist(
+    monkeypatch, tmp_path, capsys
+):
+    queries = []
+
+    def fake_query(registro, url=None):
+        queries.append(registro["claim_id"])
+        return {
+            "claim_id": registro["claim_id"],
+            "esperadas": [],
+            "latencia_ms": 1.0,
+            "incumplimientos_filtro": [],
+            "evidencias": [],
+        }
+
+    monkeypatch.setattr(medir, "consultar_caso", fake_query)
+    case = make_case()
+    case["clausulas_esperadas"] = ["VRG-9"]
+    with pytest.raises(SystemExit) as info:
+        run_main(monkeypatch, tmp_path, "desarrollo",
+                 ([case], POLICIES, SPLIT))
+    assert info.value.code == 1
+    assert queries == []
+    assert list(tmp_path.iterdir()) == []
+    message = "Error: CLM-1: la clausula VRG-9 no existe"
+    assert message in capsys.readouterr().err

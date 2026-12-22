@@ -950,3 +950,68 @@ def test_a_repeated_regression_case_is_an_error():
     with pytest.raises(medir.MedicionError) as info:
         medir.validar_casos([case, dict(case)], POLICIES, split)
     assert str(info.value) == "CLM-R: claim_id repetido"
+
+
+# --- clausulas esperadas frente a clausulas.json -------------------------
+
+
+CLAUSES = [
+    {"clause_id": "VRG-H", "ramo": "hogar"},
+    {"clause_id": "VRG-A", "ramo": "auto"},
+    {"clause_id": "VRG-C", "ramo": "comun"},
+]
+
+
+def expected_records(expected, ramo="hogar", claim_id="CLM-1"):
+    return [{"claim_id": claim_id, "ramo": ramo, "esperadas": expected}]
+
+
+# Una clausula que no existe o es de otro ramo no se puede recuperar nunca:
+# bajaria el recall y pareceria un fallo de la busqueda.
+@pytest.mark.parametrize("expected, ramo", [
+    (["VRG-H"], "hogar"),
+    (["VRG-C"], "auto"),
+    (["VRG-A"], None),
+    ([], "hogar"),
+])
+def test_expected_clauses_that_can_be_retrieved_are_accepted(expected, ramo):
+    groups = {"desarrollo": expected_records(expected, ramo)}
+    assert medir.comprobar_clausulas_esperadas(groups, CLAUSES) is None
+
+
+def test_every_clause_that_cannot_be_retrieved_is_listed():
+    groups = {
+        "desarrollo": expected_records(["VRG-9"]),
+        "evaluacion": expected_records(["VRG-A"], claim_id="CLM-2"),
+    }
+    with pytest.raises(medir.MedicionError) as info:
+        medir.comprobar_clausulas_esperadas(groups, CLAUSES)
+    assert str(info.value) == (
+        "CLM-1: la clausula VRG-9 no existe; "
+        "CLM-2: la clausula VRG-A es de ramo auto y la poliza es hogar"
+    )
+
+
+@pytest.mark.parametrize("clauses, message", [
+    ({}, "clausulas.json: no es una lista"),
+    ([5], "clausula 1: no es un objeto"),
+    (
+        [{"ramo": "hogar"}],
+        "clausula 1: clause_id y ramo deben ser textos no vacios",
+    ),
+    (
+        [{"clause_id": "VRG-H", "ramo": None}],
+        "clausula 1: clause_id y ramo deben ser textos no vacios",
+    ),
+    (CLAUSES + CLAUSES[:1], "VRG-H: clause_id repetido"),
+])
+def test_a_clause_file_with_a_wrong_shape_is_rejected(clauses, message):
+    with pytest.raises(medir.MedicionError) as info:
+        medir.comprobar_clausulas_esperadas({}, clauses)
+    assert str(info.value) == message
+
+
+def test_the_official_cases_expect_clauses_that_can_be_retrieved():
+    groups = medir.validar_casos(*medir.cargar_datos())
+    clauses = medir.cargar_json(medir.CLAUSULAS)
+    assert medir.comprobar_clausulas_esperadas(groups, clauses) is None

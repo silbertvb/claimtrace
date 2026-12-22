@@ -3,7 +3,7 @@
 Trata a /retrieve como caja negra: no importa nada de app/ (ADR-004) y solo
 usa la libreria estandar.
 
-Carga data/reclamaciones.json, data/polizas.json y
+Carga data/reclamaciones.json, data/polizas.json, data/clausulas.json y
 evaluation/particion.json, y valida todos los casos antes de hacer ninguna
 peticion.
 
@@ -31,6 +31,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 RECLAMACIONES = RAIZ / "data" / "reclamaciones.json"
 POLIZAS = RAIZ / "data" / "polizas.json"
+CLAUSULAS = RAIZ / "data" / "clausulas.json"
 PARTICION = RAIZ / "evaluation" / "particion.json"
 RESULTADOS = RAIZ / "evaluation" / "resultados"
 
@@ -361,6 +362,56 @@ def validar_casos(casos, polizas, particion):
     if problemas:
         raise MedicionError("; ".join(problemas))
     return por_grupo
+
+
+def ramo_por_clausula(clausulas):
+    """Diccionario clause_id -> ramo. Falla si clausulas.json no vale."""
+    if not isinstance(clausulas, list):
+        raise MedicionError("clausulas.json: no es una lista")
+    ramos = {}
+    for posicion, clausula in enumerate(clausulas, start=1):
+        if not isinstance(clausula, dict):
+            raise MedicionError(f"clausula {posicion}: no es un objeto")
+        clause_id = clausula.get("clause_id")
+        ramo = clausula.get("ramo")
+        if not all(
+            isinstance(valor, str) and valor.strip()
+            for valor in (clause_id, ramo)
+        ):
+            raise MedicionError(
+                f"clausula {posicion}: clause_id y ramo deben ser textos "
+                "no vacios"
+            )
+        if clause_id in ramos:
+            raise MedicionError(f"{clause_id}: clause_id repetido")
+        ramos[clause_id] = ramo
+    return ramos
+
+
+def comprobar_clausulas_esperadas(por_grupo, clausulas):
+    """Falla si alguna clausula esperada no se puede recuperar.
+
+    Tiene que existir y, si el caso tiene poliza, ser de su ramo o comun.
+    Lista todos los problemas en una sola MedicionError.
+    """
+    ramos = ramo_por_clausula(clausulas)
+    problemas = []
+    for registros in por_grupo.values():
+        for registro in registros:
+            claim_id = registro["claim_id"]
+            poliza = registro["ramo"]
+            for clause_id in registro["esperadas"]:
+                if clause_id not in ramos:
+                    problemas.append(
+                        f"{claim_id}: la clausula {clause_id} no existe"
+                    )
+                elif poliza and ramos[clause_id] not in (poliza, "comun"):
+                    problemas.append(
+                        f"{claim_id}: la clausula {clause_id} es de ramo "
+                        f"{ramos[clause_id]} y la poliza es {poliza}"
+                    )
+    if problemas:
+        raise MedicionError("; ".join(problemas))
 
 
 def _comparar(esperadas, devueltas, k):
@@ -803,6 +854,7 @@ def main():
     try:
         casos, polizas, particion = cargar_datos()
         por_grupo = validar_casos(casos, polizas, particion)
+        comprobar_clausulas_esperadas(por_grupo, cargar_json(CLAUSULAS))
         comprobar_hay_casos(args.grupo, por_grupo[args.grupo])
         comprobar_evaluacion_unica(args.grupo, carpeta)
         ahora = datetime.now(timezone.utc)
