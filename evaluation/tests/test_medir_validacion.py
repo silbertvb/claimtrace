@@ -576,6 +576,48 @@ def test_an_abstention_case_may_have_an_empty_list_of_clauses():
     assert result["desarrollo"][0]["esperadas"] == []
 
 
+# Con abstencion no hay clausulas esperadas y sin ella tiene que haberlas:
+# de eso depende que casos cuentan en el recall.
+def test_a_case_without_abstention_needs_expected_clauses():
+    split = make_split({"CLM-1": "desarrollo"}, {"tramitacion": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(
+            [make_case(clausulas_esperadas=[])], POLICIES, split
+        )
+    assert str(info.value) == (
+        "CLM-1: sin abstencion, clausulas_esperadas no puede estar vacia"
+    )
+
+
+def test_an_abstention_with_expected_clauses_is_rejected():
+    case = make_case(
+        esperado_abstencion=True, motivo_abstencion="sin-cobertura"
+    )
+    split = make_split({"CLM-1": "desarrollo"}, {"sin-cobertura": 1})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos([case], POLICIES, split)
+    assert str(info.value) == (
+        "CLM-1: con abstencion, clausulas_esperadas debe estar vacia"
+    )
+
+
+def test_every_incoherent_case_is_listed():
+    cases = [
+        make_case("CLM-1", clausulas_esperadas=[]),
+        make_case(
+            "CLM-2", esperado_abstencion=True,
+            motivo_abstencion="sin-cobertura",
+        ),
+    ]
+    split = make_split({"CLM-1": "desarrollo", "CLM-2": "desarrollo"}, {})
+    with pytest.raises(medir.MedicionError) as info:
+        medir.validar_casos(cases, POLICIES, split)
+    assert str(info.value) == (
+        "CLM-1: sin abstencion, clausulas_esperadas no puede estar vacia; "
+        "CLM-2: con abstencion, clausulas_esperadas debe estar vacia"
+    )
+
+
 def test_clauses_that_are_not_texts_are_reported_with_the_others():
     cases = [
         make_case(clausulas_esperadas="VRG-1"),

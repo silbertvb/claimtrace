@@ -33,7 +33,7 @@ def make_case():
         "claim_id": "CLM-1",
         "policy_id": "POL-H",
         "texto": "se rompio una tuberia",
-        "clausulas_esperadas": [],
+        "clausulas_esperadas": ["VRG-1"],
         "esperado_abstencion": False,
         "motivo_abstencion": None,
         "destino_esperado": "tramitacion",

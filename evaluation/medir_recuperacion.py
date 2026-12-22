@@ -276,6 +276,20 @@ def comprobar_tipos_del_caso(caso):
         raise ValueError(f"{claim_id}: texto debe ser un texto no vacio")
 
 
+def comprobar_coherencia_abstencion(caso):
+    """Falla si la abstencion y las clausulas esperadas se contradicen."""
+    claim_id = caso["claim_id"]
+    if caso["esperado_abstencion"] and caso["clausulas_esperadas"]:
+        raise ValueError(
+            f"{claim_id}: con abstencion, clausulas_esperadas debe estar vacia"
+        )
+    if not caso["esperado_abstencion"] and not caso["clausulas_esperadas"]:
+        raise ValueError(
+            f"{claim_id}: sin abstencion, clausulas_esperadas no puede "
+            "estar vacia"
+        )
+
+
 def validar_casos(casos, polizas, particion):
     """Valida todos los casos antes de hacer ninguna peticion.
 
@@ -320,6 +334,7 @@ def validar_casos(casos, polizas, particion):
             comprobar_tipos_del_caso(caso)
             ramo = ramo_del_caso(caso, ramos)
             estrato = estrato_del_caso(caso)
+            comprobar_coherencia_abstencion(caso)
         except ValueError as error:
             problemas.append(str(error))
             continue
