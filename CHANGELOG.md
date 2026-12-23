@@ -2,6 +2,22 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-23 · Bloque 4: Paso 17, el reparto comprueba los casos como la medición
+
+### Añadido
+- 12 pruebas nuevas, hasta 726 en la suite, repartidas en los tres commits de código del día. Las de cada arreglo se vieron fallar en el repo antes de su commit.
+- Una fila en «Puntos de decisión» de `docs/roadmap.md`: al crear el reparto de evaluación de un segundo dominio hay que decidir qué comprueba, sin copiar el actual tal cual (`d6f118e`).
+
+### Cambiado
+- `particionar.py` comprueba también los casos de regresión. Antes los apartaba mirando solo su `claim_id` y escribía el reparto aunque tuvieran datos erróneos (`964950f`).
+- Comprueba que estén `texto` y `clausulas_esperadas` y que su valor valga, con la misma función que la medición; el error nombra el caso y el campo que falta (`9e2e309`).
+- Rechaza los casos que se contradicen: cláusulas esperadas con abstención o ninguna sin ella, destino con abstención y motivo sin ella (`3691115`).
+- Con los datos oficiales no cambia nada: la prueba que compara el reparto generado con `particion.json` sigue pasando.
+
+### Decisiones
+- D17.49 = B: el reparto aplica las mismas reglas de coherencia que la medición, para que «reparto generado» no conviva con casos que la medición rechaza.
+- Límite conocido: el reparto todavía no comprueba que las cláusulas esperadas existan y sean del ramo del caso; es el siguiente commit.
+
 ## 2026-12-22 · Bloque 4: Paso 17, la medición rechaza casos que se contradicen
 
 ### Añadido
