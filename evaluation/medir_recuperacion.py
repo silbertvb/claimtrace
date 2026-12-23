@@ -280,7 +280,10 @@ def comprobar_tipos_del_caso(caso):
 
 
 def comprobar_coherencia_abstencion(caso):
-    """Falla si algun campo del caso contradice a la abstencion."""
+    """Falla si algun campo del caso contradice a la abstencion.
+
+    La usan esta herramienta y evaluation/particionar.py.
+    """
     claim_id = caso["claim_id"]
     if caso["esperado_abstencion"] and caso["clausulas_esperadas"]:
         raise ValueError(

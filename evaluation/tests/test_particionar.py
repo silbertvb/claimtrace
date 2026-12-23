@@ -21,7 +21,7 @@ def make_case(claim_id, destino="triage", abstencion=False, motivo=None):
         "clausulas_esperadas": [] if abstencion else ["CL-1"],
         "esperado_abstencion": abstencion,
         "motivo_abstencion": motivo,
-        "destino_esperado": destino,
+        "destino_esperado": None if abstencion else destino,
     }
 
 
@@ -85,7 +85,7 @@ def test_the_hash_has_64_lowercase_hex_characters():
 
 
 def test_an_abstention_case_goes_to_its_reason():
-    case = make_case("CLM-1", destino="x", abstencion=True, motivo="motivo")
+    case = make_case("CLM-1", abstencion=True, motivo="motivo")
     assert particionar.estrato(case) == "motivo"
 
 
@@ -103,7 +103,7 @@ def test_an_abstention_with_an_empty_reason_is_an_error(motive):
 
 
 def test_a_case_without_abstention_goes_to_its_destination():
-    case = make_case("CLM-1", destino="triage", motivo="ignorado")
+    case = make_case("CLM-1", destino="triage")
     assert particionar.estrato(case) == "triage"
 
 
@@ -347,6 +347,55 @@ def test_a_missing_input_field_is_named(files, field):
     with pytest.raises(ValueError) as error:
         particionar.main()
     assert str(error.value) == f"CLM-9: faltan campos: {field}"
+    assert not files[1].exists()
+
+
+# Con abstencion no hay clausulas que encontrar y sin ella tiene que
+# haberlas: si no, el caso dice dos cosas a la vez.
+@pytest.mark.parametrize(
+    "abstencion, clauses, rule",
+    [
+        (True, ["CL-1"], "con abstencion, clausulas_esperadas debe estar "
+         "vacia"),
+        (False, [], "sin abstencion, clausulas_esperadas no puede estar "
+         "vacia"),
+    ],
+    ids=["abstention", "no-abstention"],
+)
+def test_clauses_that_contradict_the_flag_write_nothing(
+    files, abstencion, clauses, rule
+):
+    motivo = "sin-poliza" if abstencion else None
+    bad = make_case("CLM-9", abstencion=abstencion, motivo=motivo)
+    bad["clausulas_esperadas"] = clauses
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == f"CLM-9: {rule}"
+    assert not files[1].exists()
+
+
+# Con abstencion va motivo y no destino; sin ella, destino y no motivo.
+@pytest.mark.parametrize(
+    "abstencion, field, value, rule",
+    [
+        (True, "destino_esperado", "triage",
+         "con abstencion, destino_esperado debe ser null"),
+        (False, "motivo_abstencion", "sin-poliza",
+         "sin abstencion, motivo_abstencion debe ser null"),
+    ],
+    ids=["abstention", "no-abstention"],
+)
+def test_a_field_that_contradicts_the_flag_writes_nothing(
+    files, abstencion, field, value, rule
+):
+    motivo = "sin-poliza" if abstencion else None
+    bad = make_case("CLM-9", abstencion=abstencion, motivo=motivo)
+    bad[field] = value
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == f"CLM-9: {rule}"
     assert not files[1].exists()
 
 

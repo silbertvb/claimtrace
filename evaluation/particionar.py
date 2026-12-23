@@ -20,6 +20,7 @@ from pathlib import Path
 
 from medir_recuperacion import (
     comprobar_claim_id,
+    comprobar_coherencia_abstencion,
     comprobar_repetido,
     comprobar_tipos_del_caso,
     estrato_del_caso,
@@ -34,9 +35,14 @@ REGRESION = ("CLM-0011", "CLM-0012", "CLM-0013", "CLM-0016")
 
 
 def estrato(caso):
-    """Devuelve el estrato de un caso: motivo de abstencion o destino."""
+    """Devuelve el estrato de un caso: motivo de abstencion o destino.
+
+    Falla si el caso no vale o se contradice.
+    """
     comprobar_tipos_del_caso(caso)
-    return estrato_del_caso(caso)
+    nombre = estrato_del_caso(caso)
+    comprobar_coherencia_abstencion(caso)
+    return nombre
 
 
 def huella(claim_id):
