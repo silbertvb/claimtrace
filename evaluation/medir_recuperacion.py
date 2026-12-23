@@ -248,10 +248,7 @@ def problemas_en_particion(particion):
 
 
 def comprobar_abstencion(caso):
-    """Falla si esperado_abstencion no es true ni false.
-
-    La usan esta herramienta y evaluation/particionar.py.
-    """
+    """Falla si esperado_abstencion no es true ni false."""
     comprobar_presente(caso, "esperado_abstencion")
     if not isinstance(caso["esperado_abstencion"], bool):
         raise ValueError(
@@ -260,8 +257,12 @@ def comprobar_abstencion(caso):
 
 
 def comprobar_tipos_del_caso(caso):
-    """Falla si un campo del caso tiene un tipo que no vale."""
+    """Falla si un campo del caso o su tipo no vale.
+
+    La usan esta herramienta y evaluation/particionar.py.
+    """
     claim_id = caso["claim_id"]
+    comprobar_presente(caso, "clausulas_esperadas")
     esperadas = caso["clausulas_esperadas"]
     if not isinstance(esperadas, list) or not all(
         isinstance(clausula, str) and clausula.strip()
@@ -272,6 +273,7 @@ def comprobar_tipos_del_caso(caso):
             "textos no vacios"
         )
     comprobar_abstencion(caso)
+    comprobar_presente(caso, "texto")
     texto = caso["texto"]
     if not isinstance(texto, str) or not texto.strip():
         raise ValueError(f"{claim_id}: texto debe ser un texto no vacio")

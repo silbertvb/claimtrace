@@ -17,6 +17,8 @@ OFFICIAL_PARTITION = particionar.SALIDA
 def make_case(claim_id, destino="triage", abstencion=False, motivo=None):
     return {
         "claim_id": claim_id,
+        "texto": "una reclamacion",
+        "clausulas_esperadas": [] if abstencion else ["CL-1"],
         "esperado_abstencion": abstencion,
         "motivo_abstencion": motivo,
         "destino_esperado": destino,
@@ -313,6 +315,38 @@ def test_a_bad_regression_case_writes_nothing(files, changes, field):
     files[0].write_text(json.dumps(cases), encoding="utf-8")
     with pytest.raises(ValueError, match=f"CLM-0016: {field}"):
         particionar.main()
+    assert not files[1].exists()
+
+
+# Las clausulas y el texto se usan al medir: mal formados, el reparto
+# saldria de unos datos que la medicion rechaza.
+@pytest.mark.parametrize(
+    "field, value, rule",
+    [
+        ("clausulas_esperadas", "CL-1", "una lista de textos no vacios"),
+        ("clausulas_esperadas", [""], "una lista de textos no vacios"),
+        ("texto", "   ", "un texto no vacio"),
+    ],
+    ids=["clauses-text", "clauses-empty", "text-blank"],
+)
+def test_a_field_with_a_bad_value_writes_nothing(files, field, value, rule):
+    bad = make_case("CLM-9")
+    bad[field] = value
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == f"CLM-9: {field} debe ser {rule}"
+    assert not files[1].exists()
+
+
+@pytest.mark.parametrize("field", ["clausulas_esperadas", "texto"])
+def test_a_missing_input_field_is_named(files, field):
+    bad = make_case("CLM-9")
+    del bad[field]
+    files[0].write_text(json.dumps(sample_cases() + [bad]), encoding="utf-8")
+    with pytest.raises(ValueError) as error:
+        particionar.main()
+    assert str(error.value) == f"CLM-9: faltan campos: {field}"
     assert not files[1].exists()
 
 
