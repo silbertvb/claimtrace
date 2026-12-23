@@ -296,6 +296,26 @@ def test_a_repeated_claim_id_writes_nothing(files, claim_id):
     assert not files[1].exists()
 
 
+# Los casos de regresion no entran en el reparto, pero sus datos deben
+# ser validos: la medicion tambien los usa.
+@pytest.mark.parametrize(
+    "changes, field",
+    [
+        ({"esperado_abstencion": "false"}, "esperado_abstencion"),
+        ({"destino_esperado": ""}, "destino_esperado"),
+        ({"esperado_abstencion": True}, "abstencion sin motivo"),
+    ],
+    ids=["flag", "destination", "reason"],
+)
+def test_a_bad_regression_case_writes_nothing(files, changes, field):
+    cases = sample_cases()
+    cases[-1].update(changes)
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(ValueError, match=f"CLM-0016: {field}"):
+        particionar.main()
+    assert not files[1].exists()
+
+
 def test_the_file_is_utf8_with_lf_and_one_final_newline(files):
     cases = regression_cases() + [
         make_case("CLM-3001", abstencion=True, motivo="p\u00f3liza-vencida")

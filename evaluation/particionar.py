@@ -78,10 +78,12 @@ def main():
     grupos = {}
     por_estrato = defaultdict(list)
     for caso in casos:
+        # Se calcula en todos: los de regresion tambien deben ser validos.
+        nombre_estrato = estrato(caso)
         if caso["claim_id"] in REGRESION:
             grupos[caso["claim_id"]] = "regresion"
         else:
-            por_estrato[estrato(caso)].append(caso["claim_id"])
+            por_estrato[nombre_estrato].append(caso["claim_id"])
 
     # Cada estrato se reparte por separado (eso lo hace "estratificado").
     # Ordenar por SHA-256 da un orden que parece aleatorio pero es siempre
