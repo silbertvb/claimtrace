@@ -196,3 +196,46 @@ def test_the_call_checks_the_answer(monkeypatch):
     with pytest.raises(medir.MedicionError) as info:
         call()
     assert str(info.value) == OTHER_QUERY
+
+
+# La URL mal escrita falla al montar la peticion, antes de llamar.
+def test_a_url_without_a_scheme_is_a_measurement_error():
+    with pytest.raises(medir.MedicionError) as info:
+        medir.llamar_retrieve("consulta", "hogar", 3, url="127.0.0.1/retrieve")
+    assert str(info.value).startswith(
+        "No se puede llamar a 127.0.0.1/retrieve: "
+    )
+    assert isinstance(info.value.__cause__, ValueError)
+
+
+class BrokenBody(io.BytesIO):
+    """Cuerpo de error HTTP cuya lectura falla."""
+
+    def __init__(self, error):
+        super().__init__()
+        self._error = error
+
+    def read(self, *args):
+        raise self._error
+
+
+# Aunque el detalle no se pueda leer, el codigo dice por que ha fallado.
+@pytest.mark.parametrize(
+    "failure",
+    [http.client.IncompleteRead(b"par"), ConnectionResetError("reset")],
+    ids=["cut", "reset"],
+)
+def test_an_http_error_with_an_unreadable_detail_keeps_the_code(
+    monkeypatch, failure
+):
+    error = urllib.error.HTTPError(URL, 503, "x", {}, BrokenBody(failure))
+    opener = FakeOpener(error, "open")
+    monkeypatch.setattr(
+        medir.urllib.request, "build_opener", lambda *args: opener
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        call()
+    assert str(info.value) == (
+        f"/retrieve respondio 503: (no se pudo leer el detalle: {failure})"
+    )
+    assert info.value.__cause__ is error
