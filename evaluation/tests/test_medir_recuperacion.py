@@ -1,6 +1,8 @@
-"""Pruebas de llamar_retrieve: todo fallo de la llamada es MedicionError."""
+"""Pruebas de llamar_retrieve y comprobar_respuesta."""
 
 import http.client
+import io
+import json
 import urllib.error
 
 import pytest
@@ -63,3 +65,134 @@ def test_a_failed_call_becomes_a_measurement_error(monkeypatch, error, where):
         medir.llamar_retrieve("consulta", "hogar", 3, url=URL)
     assert URL in str(info.value)
     assert info.value.__cause__ is error
+
+
+class AnsweringOpener:
+    """Abridor falso que responde bytes y apunta lo que se le pide."""
+
+    def __init__(self, body):
+        self._body = body
+        self.request = None
+        self.timeout = None
+
+    def open(self, request, timeout):
+        self.request = request
+        self.timeout = timeout
+        return io.BytesIO(self._body)
+
+
+def answer(monkeypatch, body):
+    """Sustituye la red por una respuesta fija."""
+    opener = AnsweringOpener(body)
+    monkeypatch.setattr(
+        medir.urllib.request, "build_opener", lambda *args: opener
+    )
+    return opener
+
+
+GOOD = {"consulta": "da\u00f1o", "evidencias": []}
+
+
+def call():
+    return medir.llamar_retrieve("da\u00f1o", "hogar", 3, url=URL, timeout=7)
+
+
+# La peticion lleva la consulta, el ramo y el k pedidos: otra cosa mediria
+# una busqueda distinta.
+def test_the_request_carries_the_query_the_branch_and_k(monkeypatch):
+    opener = answer(monkeypatch, json.dumps(GOOD).encode("utf-8"))
+    call()
+    assert opener.request.full_url == URL
+    assert opener.request.get_method() == "POST"
+    assert opener.request.get_header("Content-type") == "application/json"
+    assert json.loads(opener.request.data) == {
+        "consulta": "da\u00f1o", "ramo": "hogar", "k": 3,
+    }
+    assert opener.timeout == 7
+
+
+def test_a_good_answer_returns_the_data_and_the_latency(monkeypatch):
+    answer(monkeypatch, json.dumps(GOOD).encode("utf-8"))
+    ticks = iter([10.0, 10.25])
+    monkeypatch.setattr(medir.time, "perf_counter", lambda: next(ticks))
+    assert call() == (GOOD, 250.0)
+
+
+# La API es local: un proxy del sistema daria fallos ajenos a ClaimTrace.
+def test_the_system_proxies_are_ignored(monkeypatch):
+    handlers = []
+
+    def build_opener(*args):
+        handlers.extend(args)
+        return AnsweringOpener(json.dumps(GOOD).encode("utf-8"))
+
+    monkeypatch.setattr(medir.urllib.request, "build_opener", build_opener)
+    call()
+    assert [h.proxies for h in handlers] == [{}]
+
+
+def http_error(code, detail):
+    return urllib.error.HTTPError(URL, code, "x", {}, io.BytesIO(detail))
+
+
+# El codigo y el detalle dicen por que ha fallado; el detalle se recorta.
+@pytest.mark.parametrize(
+    "detail, shown",
+    [
+        (b'{"detail": "no disponible"}', '{"detail": "no disponible"}'),
+        (b"a" * 300 + b"b", "a" * 300),
+        (b"\xff", "\ufffd"),
+    ],
+    ids=["short", "long", "not-utf8"],
+)
+def test_an_http_error_shows_the_code_and_the_detail(
+    monkeypatch, detail, shown
+):
+    opener = FakeOpener(http_error(503, detail), "open")
+    monkeypatch.setattr(
+        medir.urllib.request, "build_opener", lambda *args: opener
+    )
+    with pytest.raises(medir.MedicionError) as info:
+        call()
+    assert str(info.value) == f"/retrieve respondio 503: {shown}"
+
+
+@pytest.mark.parametrize(
+    "body", [b"<html>", b"", b"\xff"], ids=["html", "empty", "not-utf8"]
+)
+def test_an_answer_that_is_not_json_is_a_measurement_error(monkeypatch, body):
+    answer(monkeypatch, body)
+    with pytest.raises(medir.MedicionError) as info:
+        call()
+    assert str(info.value).startswith("La respuesta no es JSON: ")
+
+
+NO_LIST = "la respuesta no trae una lista de evidencias"
+OTHER_QUERY = "la consulta de la respuesta no coincide"
+
+
+# Sin lista de evidencias o con otra consulta, lo que se mediria no es la
+# respuesta a este caso.
+@pytest.mark.parametrize(
+    "data, problem",
+    [
+        ([], NO_LIST),
+        ("texto", NO_LIST),
+        ({"consulta": "c"}, NO_LIST),
+        ({"consulta": "c", "evidencias": {}}, NO_LIST),
+        ({"consulta": "c ", "evidencias": []}, OTHER_QUERY),
+        ({"evidencias": []}, OTHER_QUERY),
+    ],
+    ids=["list", "text", "missing", "object", "altered", "no-query"],
+)
+def test_an_answer_with_a_bad_shape_is_rejected(data, problem):
+    with pytest.raises(medir.MedicionError) as info:
+        medir.comprobar_respuesta(data, "c")
+    assert str(info.value) == problem
+
+
+def test_the_call_checks_the_answer(monkeypatch):
+    answer(monkeypatch, b'{"consulta": "otra", "evidencias": []}')
+    with pytest.raises(medir.MedicionError) as info:
+        call()
+    assert str(info.value) == OTHER_QUERY
