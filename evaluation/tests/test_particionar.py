@@ -9,14 +9,24 @@ import json
 import pytest
 
 import particionar
+from medir_recuperacion import MedicionError
 
 OFFICIAL_DATA = particionar.ENTRADA
 OFFICIAL_PARTITION = particionar.SALIDA
+
+# Datos inventados: la poliza de hogar puede pedir CL-1 y CL-COMUN.
+POLICIES = [{"policy_id": "POL-H", "ramo": "hogar"}]
+CLAUSES = [
+    {"clause_id": "CL-1", "ramo": "hogar"},
+    {"clause_id": "CL-AUTO", "ramo": "auto"},
+    {"clause_id": "CL-COMUN", "ramo": "comun"},
+]
 
 
 def make_case(claim_id, destino="triage", abstencion=False, motivo=None):
     return {
         "claim_id": claim_id,
+        "policy_id": None,
         "texto": "una reclamacion",
         "clausulas_esperadas": [] if abstencion else ["CL-1"],
         "esperado_abstencion": abstencion,
@@ -43,6 +53,13 @@ def files(tmp_path, monkeypatch):
     salida = tmp_path / "particion.json"
     monkeypatch.setattr(particionar, "ENTRADA", entrada)
     monkeypatch.setattr(particionar, "SALIDA", salida)
+    for name, attribute, content in (
+        ("polizas.json", "POLIZAS", POLICIES),
+        ("clausulas.json", "CLAUSULAS", CLAUSES),
+    ):
+        path = tmp_path / name
+        path.write_text(json.dumps(content), encoding="utf-8")
+        monkeypatch.setattr(particionar, attribute, path)
     return entrada, salida
 
 
@@ -409,6 +426,99 @@ def test_the_file_is_utf8_with_lf_and_one_final_newline(files):
     assert b"\\u" not in raw
     assert b"\r" not in raw
     assert raw.endswith(b"}\n")
+
+
+def make_policy_case(*clauses, claim_id="CLM-9"):
+    case = make_case(claim_id)
+    case["policy_id"] = "POL-H"
+    case["clausulas_esperadas"] = list(clauses)
+    return case
+
+
+def rejected(files, cases, kind=MedicionError):
+    """Mensaje con el que main() rechaza esos casos sin escribir nada."""
+    files[0].write_text(json.dumps(cases), encoding="utf-8")
+    with pytest.raises(kind) as error:
+        particionar.main()
+    assert not files[1].exists()
+    return str(error.value)
+
+
+# La medicion solo puede encontrar clausulas que existan y sean del ramo
+# de la poliza o comunes.
+def test_clauses_of_the_policy_branch_and_common_ones_are_valid(files):
+    cases = sample_cases() + [make_policy_case("CL-1", "CL-COMUN")]
+    assert "CLM-9" in partition(files, cases)["casos"]
+
+
+@pytest.mark.parametrize(
+    "clause, problem",
+    [
+        ("CL-404", "la clausula CL-404 no existe"),
+        ("CL-AUTO", "la clausula CL-AUTO es de ramo auto y la poliza es "
+         "hogar"),
+    ],
+    ids=["unknown", "other-branch"],
+)
+def test_a_clause_that_cannot_be_retrieved_writes_nothing(
+    files, clause, problem
+):
+    cases = sample_cases() + [make_policy_case(clause)]
+    assert rejected(files, cases) == f"CLM-9: {problem}"
+
+
+def test_all_the_unreachable_clauses_are_listed(files):
+    cases = sample_cases() + [make_policy_case("CL-404")]
+    cases[-2]["clausulas_esperadas"] = ["CL-405"]
+    assert rejected(files, cases) == (
+        "CLM-0016: la clausula CL-405 no existe; "
+        "CLM-9: la clausula CL-404 no existe"
+    )
+
+
+@pytest.mark.parametrize(
+    "policy_id, problem",
+    [
+        ("POL-404", "la poliza POL-404 no existe"),
+        ("   ", "policy_id debe ser un texto no vacio o null"),
+    ],
+    ids=["unknown", "blank"],
+)
+def test_a_bad_policy_in_a_case_writes_nothing(files, policy_id, problem):
+    bad = make_case("CLM-9")
+    bad["policy_id"] = policy_id
+    message = rejected(files, sample_cases() + [bad], ValueError)
+    assert message == f"CLM-9: {problem}"
+
+
+def test_a_case_without_the_policy_field_writes_nothing(files):
+    bad = make_case("CLM-9")
+    del bad["policy_id"]
+    message = rejected(files, sample_cases() + [bad], ValueError)
+    assert message == "CLM-9: faltan campos: policy_id"
+
+
+@pytest.mark.parametrize(
+    "name, content, problem",
+    [
+        ("polizas.json", {}, "polizas.json: no es una lista"),
+        ("polizas.json", [None], "poliza 1: no es un objeto"),
+        ("clausulas.json", {}, "clausulas.json: no es una lista"),
+    ],
+    ids=["policies-object", "policy-null", "clauses-object"],
+)
+def test_a_data_file_with_a_bad_shape_writes_nothing(
+    files, name, content, problem
+):
+    path = files[0].with_name(name)
+    path.write_text(json.dumps(content), encoding="utf-8")
+    assert rejected(files, sample_cases()) == problem
+
+
+@pytest.mark.parametrize("name", ["polizas.json", "clausulas.json"])
+def test_a_data_file_that_cannot_be_read_writes_nothing(files, name):
+    files[0].with_name(name).unlink()
+    assert name in rejected(files, sample_cases())
 
 
 # --- Reparto oficial, solo lectura ---------------------------------------

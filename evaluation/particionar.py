@@ -1,6 +1,7 @@
 """Particion desarrollo/evaluacion de las reclamaciones de ClaimTrace.
 
-Lee data/reclamaciones.json y escribe evaluation/particion.json.
+Lee data/reclamaciones.json, data/polizas.json y data/clausulas.json y
+escribe evaluation/particion.json.
 Solo usa la libreria estandar. Es determinista: mismos datos y mismas
 reglas dan siempre el mismo resultado.
 
@@ -19,16 +20,25 @@ from collections import defaultdict
 from pathlib import Path
 
 from medir_recuperacion import (
+    MedicionError,
+    cargar_json,
     comprobar_claim_id,
+    comprobar_clausulas_esperadas,
     comprobar_coherencia_abstencion,
+    comprobar_presente,
     comprobar_repetido,
     comprobar_tipos_del_caso,
     estrato_del_caso,
+    problemas_en_polizas,
+    ramo_del_caso,
+    ramo_por_poliza,
 )
 
 RAIZ = Path(__file__).resolve().parent.parent
 ENTRADA = RAIZ / "data" / "reclamaciones.json"
 SALIDA = RAIZ / "evaluation" / "particion.json"
+POLIZAS = RAIZ / "data" / "polizas.json"
+CLAUSULAS = RAIZ / "data" / "clausulas.json"
 
 # Pruebas de regresion del filtro por ramo: se apartan del reparto.
 REGRESION = ("CLM-0011", "CLM-0012", "CLM-0013", "CLM-0016")
@@ -78,18 +88,37 @@ def main():
             f"Casos de regresion que no existen en los datos: {faltan}"
         )
 
+    # El ramo de cada poliza dice que clausulas puede pedir un caso.
+    polizas = cargar_json(POLIZAS)
+    problemas = problemas_en_polizas(polizas)
+    if problemas:
+        raise MedicionError("; ".join(problemas))
+    ramos = ramo_por_poliza(polizas)
+
     # grupos: claim_id -> "desarrollo" | "evaluacion" | "regresion".
     # se rellena aqui (regresion) y en el bucle de abajo (los demas).
     # por_estrato: nombre del estrato -> claim_id pendientes de repartir.
     grupos = {}
     por_estrato = defaultdict(list)
+    registros = []
     for caso in casos:
         # Se calcula en todos: los de regresion tambien deben ser validos.
         nombre_estrato = estrato(caso)
+        comprobar_presente(caso, "policy_id")
+        registros.append({
+            "claim_id": caso["claim_id"],
+            "ramo": ramo_del_caso(caso, ramos),
+            "esperadas": caso["clausulas_esperadas"],
+        })
         if caso["claim_id"] in REGRESION:
             grupos[caso["claim_id"]] = "regresion"
         else:
             por_estrato[nombre_estrato].append(caso["claim_id"])
+
+    # Con todos los casos leidos, para listar de una vez las que fallan.
+    comprobar_clausulas_esperadas(
+        {"todos": registros}, cargar_json(CLAUSULAS)
+    )
 
     # Cada estrato se reparte por separado (eso lo hace "estratificado").
     # Ordenar por SHA-256 da un orden que parece aleatorio pero es siempre
