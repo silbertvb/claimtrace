@@ -2,6 +2,21 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-30 · Bloque 4: Paso 17, el reparto exige cláusulas recuperables y pruebas de la llamada
+
+### Añadido
+- 31 pruebas nuevas, hasta 757 en la suite, repartidas en los tres commits de código del día.
+- 16 de ellas fijan lo que ya hacían la llamada a `/retrieve` y la comprobación de su respuesta: qué se envía, qué se devuelve y qué se rechaza (`fb9cda9`). Se comprobó en el repo, estropeando el código a propósito, que detectan la falta de una comprobación.
+
+### Cambiado
+- `particionar.py` comprueba que cada cláusula esperada existe y es del ramo de la póliza o `comun`, valida las pólizas y exige `policy_id` en cada caso. Antes escribía el reparto con datos que la medición rechaza (`444a8e6`).
+- Una URL sin `http://` y un error HTTP cuyo detalle no se puede leer se informan como error de medida. Antes terminaban en una traza (`a2ae067`).
+- Con los datos oficiales el reparto no cambia: 20 casos de desarrollo, 9 de evaluación y 4 de regresión.
+
+### Decisiones
+- D17.50 = A: cada evidencia deberá traer un `source_id` que sea un texto no vacío; se aplica en el siguiente subpaso.
+- D17.51 = A: la posible división de `medir_recuperacion.py` en varios módulos se decidirá cuando estén terminadas sus pruebas, para que ayuden a detectar errores al reorganizarlo.
+
 ## 2026-12-23 · Bloque 4: Paso 17, el reparto comprueba los casos como la medición
 
 ### Añadido
