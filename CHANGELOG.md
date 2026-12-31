@@ -2,6 +2,24 @@
 Todos los cambios relevantes de ClaimTrace. Una entrada por día de trabajo.
 (La entrada más reciente va arriba.)
 
+## 2026-12-31 · Bloque 4: Paso 17, la medición detiene las respuestas que no puede juzgar
+
+### Añadido
+- 43 pruebas nuevas, hasta 800 en la suite, repartidas en los tres commits de código del día. Las de cada arreglo se vieron fallar en el repo antes de su commit.
+- Una fila en «Puntos de decisión» de `docs/roadmap.md`: revisar la regla de la respuesta sin evidencias si la búsqueda llega a descartar resultados (`106ddfd`).
+
+### Cambiado
+- Cada evidencia debe traer un `source_id` que sea un texto no vacío. Antes un número, un nulo o un texto vacío se aceptaban y bajaban el recall, y una lista terminaba en una traza (`51e84bc`).
+- Una respuesta de `/retrieve` sin evidencias detiene la medición. Antes se anotaba recall 0 sin ningún aviso, como si la búsqueda hubiera fallado (`a45fd83`).
+- Un filtro aplicado o unos metadatos que no cumplen el formato de la API detienen la medición. Antes, según el valor, terminaban en una traza, se anotaban como incumplimiento o pasaban por otra cosa (`1e42bbc`).
+- Con la base y la API reales, y un proveedor de embeddings falso, la medición de desarrollo sigue sin incumplimientos de filtro.
+
+### Decisiones
+- D17.52 = A: una respuesta sin evidencias es un error de medida, porque `/retrieve` devuelve siempre las más parecidas (ADR-004).
+- D17.53 = A: el filtro aplicado y los metadatos deben cumplir el formato de la API; un dato ausente, nulo o de tipo erróneo detiene la medición.
+- D17.54 = A: las medidas rechazadas deberán dejar un registro con su motivo, para que un revisor pueda consultarlo; hoy solo se muestran en la terminal, y se hará en la próxima sesión.
+- Límite conocido: la API del proyecto valida su formato y no puede enviar estas respuestas mal formadas; las reglas protegen ante otro servicio o un cambio del formato.
+
 ## 2026-12-30 · Bloque 4: Paso 17, el reparto exige cláusulas recuperables y pruebas de la llamada
 
 ### Añadido
