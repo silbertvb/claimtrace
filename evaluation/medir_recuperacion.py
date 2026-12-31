@@ -530,9 +530,14 @@ def llamar_retrieve(consulta, ramo, k, url=URL_RETRIEVE, timeout=TIMEOUT_S):
 def fuentes_devueltas(respuesta):
     """Lista de source_id de la respuesta, en orden de relevancia."""
     try:
-        return [e["source_id"] for e in respuesta["evidencias"]]
+        fuentes = [e["source_id"] for e in respuesta["evidencias"]]
     except (KeyError, TypeError) as error:
         raise MedicionError("una evidencia no tiene source_id") from error
+    if not all(isinstance(f, str) and f.strip() for f in fuentes):
+        raise MedicionError(
+            "el source_id de una evidencia debe ser un texto no vacio"
+        )
+    return fuentes
 
 
 def incumplimientos_filtro(respuesta, ramo):

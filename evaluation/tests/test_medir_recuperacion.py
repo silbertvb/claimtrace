@@ -239,3 +239,35 @@ def test_an_http_error_with_an_unreadable_detail_keeps_the_code(
         f"/retrieve respondio 503: (no se pudo leer el detalle: {failure})"
     )
     assert info.value.__cause__ is error
+
+
+def test_the_sources_keep_the_order_of_relevance():
+    data = {"evidencias": [{"source_id": "CL-2"}, {"source_id": "CL-1"}]}
+    assert medir.fuentes_devueltas(data) == ["CL-2", "CL-1"]
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [{}, 1, None, "texto", [1]],
+    ids=["missing", "number", "null", "text", "list"],
+)
+def test_an_evidence_without_source_id_is_rejected(evidence):
+    with pytest.raises(medir.MedicionError) as info:
+        medir.fuentes_devueltas({"evidencias": [evidence]})
+    assert str(info.value) == "una evidencia no tiene source_id"
+
+
+# Un identificador que no es texto contaria como clausula no recuperada o
+# romperia el resumen despues de hacer todas las llamadas.
+@pytest.mark.parametrize(
+    "source",
+    [5, None, ["CL-1"], "", "   "],
+    ids=["number", "null", "list", "empty", "blank"],
+)
+def test_a_source_id_that_is_not_a_text_is_rejected(source):
+    data = {"evidencias": [{"source_id": "CL-1"}, {"source_id": source}]}
+    with pytest.raises(medir.MedicionError) as info:
+        medir.fuentes_devueltas(data)
+    assert str(info.value) == (
+        "el source_id de una evidencia debe ser un texto no vacio"
+    )
