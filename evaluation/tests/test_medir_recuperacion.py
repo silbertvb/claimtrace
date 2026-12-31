@@ -271,3 +271,40 @@ def test_a_source_id_that_is_not_a_text_is_rejected(source):
     assert str(info.value) == (
         "el source_id de una evidencia debe ser un texto no vacio"
     )
+
+
+# Resultado de cada caso. /retrieve devuelve siempre las k mejores: no traer
+# ninguna es una averia y daria un recall 0 que parece culpa de la busqueda.
+RECORD = {
+    "claim_id": "CLM-1",
+    "ramo": "hogar",
+    "estrato": "rutina",
+    "consulta": "c",
+    "esperadas": ["CL-1"],
+}
+
+
+def consult(monkeypatch, evidences):
+    """Consulta RECORD con una respuesta fija de /retrieve."""
+    data = {
+        "consulta": "c",
+        "filtro_aplicado": {"campo": "ramo", "valores": ["hogar", "comun"]},
+        "evidencias": evidences,
+    }
+    monkeypatch.setattr(
+        medir, "llamar_retrieve", lambda *args, **kwargs: (data, 1.0)
+    )
+    return medir.consultar_caso(RECORD)
+
+
+def test_a_case_with_evidences_is_recorded(monkeypatch):
+    evidence = {"source_id": "CL-1", "metadatos": {"ramo": "hogar"}}
+    result = consult(monkeypatch, [evidence])
+    assert [e["source_id"] for e in result["evidencias"]] == ["CL-1"]
+    assert result["incumplimientos_filtro"] == []
+
+
+def test_a_case_without_evidences_stops_the_measurement(monkeypatch):
+    with pytest.raises(medir.MedicionError) as info:
+        consult(monkeypatch, [])
+    assert str(info.value) == "/retrieve no ha devuelto ninguna evidencia"

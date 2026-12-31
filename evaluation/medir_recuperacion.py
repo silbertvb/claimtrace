@@ -634,7 +634,11 @@ def consultar_caso(registro, url=URL_RETRIEVE):
     datos, latencia_ms = llamar_retrieve(
         registro["consulta"], registro["ramo"], K_MAXIMO, url=url
     )
-    fuentes_devueltas(datos)
+    # /retrieve devuelve las k mejores, tambien cuando marque un umbral
+    # (ADR-004, D8a): una lista vacia significa que algo esta roto. Si el
+    # Bloque 5 cambia eso, revisar esta regla.
+    if not fuentes_devueltas(datos):
+        raise MedicionError("/retrieve no ha devuelto ninguna evidencia")
     evidencias = [
         {
             "source_id": e["source_id"],
