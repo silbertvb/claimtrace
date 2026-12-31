@@ -84,6 +84,7 @@ como caja negra por HTTP). Un bloque no se cierra sin su medida.
 
 | Cuándo | Qué se decide |
 |---|---|
+| Al decidir la estrategia de abstención (Bloque 5) | Si `/retrieve` sigue devolviendo siempre las k mejores. La herramienta de medida trata una respuesta sin evidencias como un error; si pasan a filtrarse, hay que revisarlo |
 | Al cerrar la Fase 3 (y como tarde antes de la Fase 6) | Si se añade la ingesta de PDF. El corpus actual está en JSON y cada cláusula conserva su identificador; un adaptador de entrada podría asignarlo a cada trozo de un PDF sin tocar el RAG ni la evaluación |
 | Al cerrar la Fase 3 | Si se añade la decisión de cobertura, con exclusiones, sobre el mismo núcleo |
 | Al crear el reparto de evaluación de un segundo dominio (Fase 6) | Qué comprueba la herramienta que reparte los casos. Las reglas de `evaluation/particionar.py` son del dominio de seguros y no se heredan |
