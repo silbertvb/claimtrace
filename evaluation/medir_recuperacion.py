@@ -545,16 +545,33 @@ def incumplimientos_filtro(respuesta, ramo):
 
     El filtro aplicado debe ser el ramo del caso y "comun", y cada
     evidencia debe ser de uno de esos dos ramos. Lista vacia si todo
-    es correcto.
+    es correcto. Lanza MedicionError si el filtro o los metadatos no
+    tienen la forma esperada.
     """
     permitidos = {ramo, "comun"}
     problemas = []
-    filtro = respuesta.get("filtro_aplicado") or {}
-    valores = set(filtro.get("valores") or [])
-    if filtro.get("campo") != "ramo" or valores != permitidos:
+    filtro = respuesta.get("filtro_aplicado")
+    if not isinstance(filtro, dict):
+        raise MedicionError("filtro_aplicado no tiene la forma esperada")
+    campo = filtro.get("campo")
+    valores = filtro.get("valores")
+    if (
+        not isinstance(campo, str)
+        or not isinstance(valores, list)
+        or not all(isinstance(v, str) for v in valores)
+    ):
+        raise MedicionError("filtro_aplicado no tiene la forma esperada")
+    if campo != "ramo" or set(valores) != permitidos:
         problemas.append(f"filtro_aplicado inesperado: {filtro}")
     for evidencia in respuesta["evidencias"]:
-        ramo_evidencia = (evidencia.get("metadatos") or {}).get("ramo")
+        metadatos = evidencia.get("metadatos")
+        if not isinstance(metadatos, dict) or (
+            "ramo" in metadatos and not isinstance(metadatos["ramo"], str)
+        ):
+            raise MedicionError(
+                "los metadatos de una evidencia no tienen la forma esperada"
+            )
+        ramo_evidencia = metadatos.get("ramo")
         if ramo_evidencia not in permitidos:
             problemas.append(
                 f"{evidencia.get('source_id')}: ramo {ramo_evidencia!r} "
@@ -639,13 +656,15 @@ def consultar_caso(registro, url=URL_RETRIEVE):
     # Bloque 5 cambia eso, revisar esta regla.
     if not fuentes_devueltas(datos):
         raise MedicionError("/retrieve no ha devuelto ninguna evidencia")
+    # Antes de leer los metadatos: aqui se comprueba su forma.
+    incumplimientos = incumplimientos_filtro(datos, registro["ramo"])
     evidencias = [
         {
             "source_id": e["source_id"],
             "relevancia": e.get("relevancia"),
             "supera_umbral": e.get("supera_umbral"),
             "hash_contenido": e.get("hash_contenido"),
-            "ramo": (e.get("metadatos") or {}).get("ramo"),
+            "ramo": e["metadatos"].get("ramo"),
         }
         for e in datos["evidencias"]
     ]
@@ -656,9 +675,7 @@ def consultar_caso(registro, url=URL_RETRIEVE):
         "consulta": registro["consulta"],
         "esperadas": registro["esperadas"],
         "latencia_ms": round(latencia_ms, 1),
-        "incumplimientos_filtro": incumplimientos_filtro(
-            datos, registro["ramo"]
-        ),
+        "incumplimientos_filtro": incumplimientos,
         "evidencias": evidencias,
     }
 

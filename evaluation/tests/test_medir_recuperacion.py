@@ -308,3 +308,112 @@ def test_a_case_without_evidences_stops_the_measurement(monkeypatch):
     with pytest.raises(medir.MedicionError) as info:
         consult(monkeypatch, [])
     assert str(info.value) == "/retrieve no ha devuelto ninguna evidencia"
+
+
+# Filtro de ramo: un ramo de mas es un incumplimiento que se anota; una
+# respuesta mal formada no se puede juzgar y detiene la medicion.
+HOGAR = {"campo": "ramo", "valores": ["hogar", "comun"]}
+BAD_FILTER = "filtro_aplicado no tiene la forma esperada"
+BAD_METADATA = "los metadatos de una evidencia no tienen la forma esperada"
+
+
+def check_filter(filtro, metadata):
+    """Comprueba el filtro de una respuesta de hogar con una evidencia."""
+    data = {
+        "filtro_aplicado": filtro,
+        "evidencias": [{"source_id": "CL-1", "metadatos": metadata}],
+    }
+    return medir.incumplimientos_filtro(data, "hogar")
+
+
+@pytest.mark.parametrize("branch", ["hogar", "comun"])
+def test_an_evidence_inside_the_filter_has_no_problems(branch):
+    assert check_filter(HOGAR, {"ramo": branch}) == []
+
+
+def test_an_evidence_outside_the_filter_is_reported():
+    assert check_filter(HOGAR, {"ramo": "auto"}) == [
+        "CL-1: ramo 'auto' fuera del filtro"
+    ]
+
+
+def test_an_unexpected_filter_is_reported():
+    filtro = {"campo": "ramo", "valores": ["auto", "comun"]}
+    assert check_filter(filtro, {"ramo": "hogar"}) == [
+        f"filtro_aplicado inesperado: {filtro}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "filtro",
+    [
+        "texto",
+        [1],
+        {"campo": "ramo", "valores": 5},
+        {"campo": "ramo", "valores": "hogar"},
+        {"campo": "ramo", "valores": [["hogar"]]},
+        None,
+        "",
+        [],
+        {"campo": "ramo", "valores": None},
+        {"campo": "ramo", "valores": ""},
+        {"campo": "ramo", "valores": 0},
+        {"campo": "ramo"},
+        {"campo": 5, "valores": ["hogar", "comun"]},
+    ],
+    ids=[
+        "text", "list", "number-values", "text-values", "nested-values",
+        "null", "empty-text", "empty-list", "null-values",
+        "empty-text-values", "zero-values", "no-values", "number-field",
+    ],
+)
+def test_a_malformed_filter_is_rejected(filtro):
+    with pytest.raises(medir.MedicionError) as info:
+        check_filter(filtro, {"ramo": "hogar"})
+    assert str(info.value) == BAD_FILTER
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    ["texto", [1], {"ramo": ["hogar"]}, None, "", [], 0, {"ramo": None}],
+    ids=[
+        "text", "list", "list-branch", "null", "empty-text", "empty-list",
+        "zero", "null-branch",
+    ],
+)
+def test_malformed_metadata_is_rejected(metadata):
+    with pytest.raises(medir.MedicionError) as info:
+        check_filter(HOGAR, metadata)
+    assert str(info.value) == BAD_METADATA
+
+
+def test_a_case_with_malformed_metadata_is_a_measurement_error(monkeypatch):
+    evidence = {"source_id": "CL-1", "metadatos": "texto"}
+    with pytest.raises(medir.MedicionError) as info:
+        consult(monkeypatch, [evidence])
+    assert str(info.value) == BAD_METADATA
+
+
+def test_a_response_without_filter_is_rejected():
+    data = {"evidencias": []}
+    with pytest.raises(medir.MedicionError) as info:
+        medir.incumplimientos_filtro(data, "hogar")
+    assert str(info.value) == BAD_FILTER
+
+
+def test_an_evidence_without_metadata_is_rejected():
+    data = {"filtro_aplicado": HOGAR, "evidencias": [{"source_id": "CL-1"}]}
+    with pytest.raises(medir.MedicionError) as info:
+        medir.incumplimientos_filtro(data, "hogar")
+    assert str(info.value) == BAD_METADATA
+
+
+def test_an_empty_list_of_values_is_reported():
+    filtro = {"campo": "ramo", "valores": []}
+    assert check_filter(filtro, {"ramo": "hogar"}) == [
+        f"filtro_aplicado inesperado: {filtro}"
+    ]
+
+
+def test_metadata_without_branch_is_reported():
+    assert check_filter(HOGAR, {}) == ["CL-1: ramo None fuera del filtro"]
